@@ -35,6 +35,7 @@ const SURFACE2: Record<string, string> = {
   'fares-tlemcen': '#37200F',
   'daughter-kabylie': '#123B26',
   'guardian-oasis': '#0B3D34',
+  'zighoud-youcef': '#0C3B2C',
 };
 
 /**

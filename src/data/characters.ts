@@ -7,7 +7,8 @@ export const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 
 export type AccessoryType =
   | 'star-medal' | 'jasmine' | 'lantern' | 'palm-frond' | 'bridge-key' | 'shell'
-  | 'star-circlet' | 'feather' | 'story-book' | 'woven-sash' | 'clay-jug' | 'date-cluster';
+  | 'star-circlet' | 'feather' | 'story-book' | 'woven-sash' | 'clay-jug' | 'date-cluster'
+  | 'olive-branch';
 
 export type HairStyle = 'turban' | 'braid' | 'hood' | 'short' | 'circlet' | 'cap' | 'scarf';
 
@@ -68,12 +69,13 @@ export const ACCESSORY_NAMES: Record<AccessoryType, Record<Lang, string>> = {
   'woven-sash': { ar: 'وشاح منسوج', fr: 'Écharpe tissée', en: 'Woven sash' },
   'clay-jug': { ar: 'جرة فخار', fr: 'Jarre en argile', en: 'Clay jug' },
   'date-cluster': { ar: 'عنقود تمر', fr: 'Régime de dattes', en: 'Date cluster' },
+  'olive-branch': { ar: 'غصن زيتون', fr: 'Branche d’olivier', en: 'Olive branch' },
 };
 
 const L = (ar: string, fr: string, en: string): Record<Lang, string> => ({ ar, fr, en });
 
 /**
- * The 12 original Algerian-inspired characters (Phase 2).
+ * The 13 original Algerian-inspired characters (Phase 2 + Zighoud Youcef in 3.5A.1).
  * Every character has unique artwork (see CharacterArt), palette,
  * accessory, rarity and a real dynamic UI theme in `ui`.
  * Locked characters unlock by selecting their home wilaya in the profile.
@@ -294,6 +296,25 @@ export const CHARACTERS: GameCharacter[] = [
     palette: { primary: '#14B88A', secondary: '#FFD23F', garment: '#0B7A5C', skin: '#8D5524', hair: '#140E08', wrap: '#F2E3C9' },
     art: { hairStyle: 'turban', facialHair: 'beard', glasses: false },
     ui: { bg1: '#05231F', bg2: '#0B3D34', bg3: '#03140F', primary: '#14B88A', primary2: '#0B7A5C', accent: '#FFD23F', accent2: '#D9A62E', surface: '#08302A' },
+  },
+  {
+    // Phase 3.5A.1: original respectful tribute character (no copied artwork).
+    id: 'zighoud-youcef',
+    rarity: 'legendary',
+    envId: 'constantine',
+    homeWilaya: 'سكيكدة',
+    wilayaLabel: L('سكيكدة', 'Skikda', 'Skikda'),
+    name: L('زيغود يوسف', 'Zighoud Youcef', 'Zighoud Youcef'),
+    desc: L(
+      'قائد من قادة الثورة في شرق البلاد، عُرف بشجاعته وحنكته في معارك الناحية الثانية. يحمل في حكايته دروس التضحية والانضباط لأجيال لودو القادمة.',
+      'Commandant de la révolution dans l’Est du pays, connu pour son courage et sa maîtrise lors des batailles de la deuxième zone. Son histoire inspire les futures générations de joueurs.',
+      'A revolutionary commander in the east of the country, known for courage and mastery in the battles of the second zone. His story inspires future generations of players.',
+    ),
+    personality: L('شجاع · منضبط · قائد بالقدوة', 'Courageux · discipliné · meneur par l’exemple', 'Brave · disciplined · a leader by example'),
+    accessory: 'olive-branch',
+    palette: { primary: '#0E7A4C', secondary: '#FFC857', garment: '#0B5C39', skin: '#C68642', hair: '#17120E', wrap: '#F2E3C9' },
+    art: { hairStyle: 'short', facialHair: 'mustache', glasses: true },
+    ui: { bg1: '#05231C', bg2: '#0B3D2E', bg3: '#03150F', primary: '#0E9A5F', primary2: '#0B7A4A', accent: '#FFC857', accent2: '#C99327', surface: '#07302A' },
   },
 ];
 

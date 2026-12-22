@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { Lang, PlayerColor } from '../lib/types';
-import { getCharacterById } from '../data/characters';
+import { getCharacterById, type GameCharacter } from '../data/characters';
+import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { finishedCount, legalMoves } from '../game/engine';
 import { useLudoGame } from '../game/useLudoGame';
-import type { GameState, MatchResult, PlayerConfigInput } from '../game/types';
+import type { GameState, MatchResult, PlayerConfigInput, PlayerState } from '../game/types';
 import { CharacterArt } from '../components/CharacterArt';
 import { Dice } from '../components/Dice';
 import { Icon } from '../components/Icon';
 import { LudoBoard } from '../components/LudoBoard';
-import { Badge, GhostButton, GoldButton, Panel, PrimaryButton, Toggle, TokenDot } from '../components/ui';
+import { GhostButton, GoldButton, Panel, PrimaryButton, Toggle, TokenDot } from '../components/ui';
 import { cn } from '../lib/cn';
 
 function formatDuration(ms: number): string {
@@ -22,6 +23,67 @@ function formatDuration(ms: number): string {
 
 function difficultyLabel(t: Translations, d: 'easy' | 'medium' | 'hard'): string {
   return d === 'easy' ? t.difficultyEasy : d === 'hard' ? t.difficultyHard : t.difficultyMedium;
+}
+
+export type YardCorner = 'tl' | 'tr' | 'bl' | 'br';
+
+/** Board corner of each colour's home yard (matches LudoBoard layout). */
+export const CORNER_BY_COLOR: Record<PlayerColor, YardCorner> = {
+  red: 'tl',
+  green: 'tr',
+  blue: 'bl',
+  yellow: 'br',
+};
+
+export interface BoardIdentity {
+  color: PlayerColor;
+  corner: YardCorner;
+  playerNumber: number;
+  name: string;
+  character: GameCharacter;
+  player: PlayerState;
+  isActive: boolean;
+  finished: number;
+  captures: number;
+}
+
+export interface BoardIdentitySlot {
+  corner: YardCorner;
+  identity: BoardIdentity | null;
+}
+
+/**
+ * Maps match players onto the four board corners for the in-board
+ * identity chips (Phase 3.5A.1). Colours absent from 2P/3P games
+ * yield null slots so the top/bottom rows keep their alignment.
+ */
+export function boardIdentitySlots(
+  players: PlayerState[],
+  currentPlayerIndex: number,
+): BoardIdentitySlot[] {
+  const order: YardCorner[] = ['tl', 'tr', 'bl', 'br'];
+  return order.map((corner) => {
+    const color = (Object.keys(CORNER_BY_COLOR) as PlayerColor[]).find(
+      (c) => CORNER_BY_COLOR[c] === corner,
+    );
+    const index = color ? players.findIndex((pl) => pl.color === color) : -1;
+    if (!color || index < 0) return { corner, identity: null };
+    const player = players[index];
+    return {
+      corner,
+      identity: {
+        color,
+        corner,
+        playerNumber: index + 1,
+        name: player.name,
+        character: getCharacterById(player.characterId ?? 'fares-alger'),
+        player,
+        isActive: index === currentPlayerIndex,
+        finished: finishedCount(player),
+        captures: player.captures,
+      },
+    };
+  });
 }
 
 export function GameScreen({
@@ -75,6 +137,79 @@ export function GameScreen({
   const winner = result ? state.players.find((p) => p.color === result.winnerColor) : null;
   const winnerChar = winner ? getCharacterById(winner.characterId ?? 'fares-alger') : null;
 
+  /* In-board identities + active player's character theme (Phase 3.5A.1). */
+  const identitySlots = boardIdentitySlots(state.players, state.currentPlayerIndex);
+  const activeCharacter = getCharacterById(current.characterId ?? 'fares-alger');
+  const activeTheme = buildTheme(activeCharacter);
+
+  const renderIdentityChip = (slot: BoardIdentitySlot) => {
+    const id = slot.identity;
+    if (!id) return <div className="ludo-board-chip-slot" aria-hidden="true" />;
+    const hex = PLAYER_HEX[id.color];
+    const ch = id.character;
+    const kindText =
+      id.player.kind === 'ai'
+        ? `${t.aiLabel} (${difficultyLabel(t, id.player.aiDifficulty)})`
+        : t.humanLabel;
+    return (
+      <div
+        data-player-chip={id.color}
+        data-corner={id.corner}
+        data-active={id.isActive ? 'true' : undefined}
+        data-character={ch.id}
+        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        className={cn(
+          'ludo-board-chip',
+          id.corner === 'tl' || id.corner === 'bl' ? 'justify-self-start' : 'justify-self-end',
+          id.isActive && 'ludo-board-chip-active',
+        )}
+        style={{
+          borderColor: id.isActive ? '#FFC857' : `${hex.main}66`,
+          background: `linear-gradient(120deg, ${ch.ui.surface}F2, ${ch.ui.bg2}E6)`,
+          opacity: id.isActive ? 1 : 0.85,
+        }}
+        title={`${t.finishedTokensLabel} ${id.finished}/4 · ${t.capturesLabel} ${id.captures}`}
+      >
+        <span
+          className="ludo-board-chip-avatar"
+          style={{ boxShadow: `inset 0 0 0 2.5px ${hex.main}` }}
+        >
+          <CharacterArt character={ch} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="ludo-board-chip-name block truncate font-black text-cream-50">{id.name}</span>
+          <span className="ludo-board-chip-sub block truncate font-bold" style={{ color: ch.ui.accent }}>
+            {ch.name[lang]}
+          </span>
+        </span>
+        <span className="flex shrink-0 gap-1" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="h-2 w-2 rounded-full"
+              style={{
+                background: i < id.finished ? hex.main : 'transparent',
+                border: `1.5px solid ${hex.main}`,
+              }}
+            />
+          ))}
+        </span>
+        <span
+          className="dz-ltr grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1 text-[10px] font-black text-white"
+          style={{ background: hex.main }}
+        >
+          P{id.playerNumber}
+        </span>
+        {id.isActive ? (
+          <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-gold-400" aria-hidden="true" />
+        ) : null}
+        <span className="sr-only">
+          {`${id.name} — ${ch.name[lang]} — ${kindText} — ${t.finishedTokensLabel} ${id.finished}/4 — ${t.capturesLabel} ${id.captures}${id.isActive ? ` — ${t.currentTurn}` : ''}`}
+        </span>
+      </div>
+    );
+  };
+
   const statusText = result
     ? `${t.winnerIs}: ${winner?.name ?? ''}`
     : current.kind === 'ai'
@@ -103,10 +238,22 @@ export function GameScreen({
   }, [result]);
 
   return (
-    <div className={result ? 'mx-auto max-w-6xl space-y-5' : 'ludo-game-root ludo-game-frame mx-auto flex w-full max-w-6xl flex-col gap-3'}>
+    <div className={result ? 'mx-auto max-w-6xl space-y-5' : 'ludo-game-root ludo-game-frame relative mx-auto flex w-full max-w-6xl flex-col gap-3'}>
+      {/* Active player's character-theme atmosphere (crossfades on turn change) */}
+      {!result ? (
+        <div
+          key={activeCharacter.id}
+          data-active-theme={activeCharacter.id}
+          aria-hidden="true"
+          className="ludo-theme-backdrop"
+          style={{
+            background: `radial-gradient(120% 90% at 85% 0%, ${activeTheme.primary}38, transparent 60%), linear-gradient(160deg, ${activeTheme.bg2}59, ${activeTheme.bg3}40 55%, transparent)`,
+          }}
+        />
+      ) : null}
       {/* Header */}
-      <div className="ludo-game-header flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="ludo-game-header relative z-10 flex flex-wrap items-center justify-between gap-3">
+        <div className="ludo-game-turninfo flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-dz-pop" style={{ background: PLAYER_HEX[current.color].main }}>
             <Icon name="dice" className="h-6 w-6" />
           </span>
@@ -114,7 +261,7 @@ export function GameScreen({
             <h1 className="truncate text-xl font-black text-cream-50 sm:text-2xl">
               {t.turnOf} {current.name}
             </h1>
-            <p className="ludo-game-header-sub text-[13px] font-bold text-cream-200/65">
+            <p className="text-[13px] font-bold text-cream-200/65">
               <span className="dz-ltr">{state.players.length}</span> · {t.currentTurn}
             </p>
           </div>
@@ -196,9 +343,14 @@ export function GameScreen({
         </Panel>
       ) : (
         /* ---------------- Board + sidebar ---------------- */
-        <div className="ludo-game-grid">
+        <div className="ludo-game-grid relative z-10">
           <Panel className="ludo-board-cell p-3 sm:p-5">
             <div className="ludo-board-fit">
+            <div className="ludo-board-stage">
+            <div className="ludo-board-idrow" dir="ltr">
+              {renderIdentityChip(identitySlots[0])}
+              {renderIdentityChip(identitySlots[1])}
+            </div>
             <LudoBoard
               state={state}
               selectedTokenIndex={game.selectedToken}
@@ -219,6 +371,11 @@ export function GameScreen({
                 {t.legendMove}
               </span>
             </div>
+            <div className="ludo-board-idrow" dir="ltr">
+              {renderIdentityChip(identitySlots[2])}
+              {renderIdentityChip(identitySlots[3])}
+            </div>
+            </div>
             </div>
           </Panel>
 
@@ -231,21 +388,31 @@ export function GameScreen({
                 </p>
               ) : null}
               <div className="mt-4 flex items-center gap-4">
-                <Dice
-                  value={game.displayDice}
-                  rolling={game.rolling}
-                  disabled={!game.canRoll}
-                  label={t.diceLabel}
-                  onClick={game.canRoll ? game.roll : undefined}
-                />
+                <div
+                  className="shrink-0"
+                  style={
+                    {
+                      '--theme-dice-bg': activeTheme.diceBg,
+                      '--theme-dice-dot': activeTheme.diceDot,
+                    } as CSSProperties
+                  }
+                >
+                  <Dice
+                    value={game.displayDice}
+                    rolling={game.rolling}
+                    disabled={!game.canRoll}
+                    label={t.diceLabel}
+                    hint={t.diceDragHint}
+                    onClick={game.canRoll ? game.roll : undefined}
+                  />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <GoldButton onClick={game.roll} disabled={!game.canRoll} className="w-full">
-                    <Icon name="dice" className="h-5 w-5" />
-                    {t.rollDice}
-                  </GoldButton>
-                  <p className="mt-2 text-[13px] font-semibold text-cream-200/60">
+                  <p className="text-sm font-extrabold text-cream-50">
                     {t.diceLabel}:{' '}
-                    <span className="dz-ltr font-black text-cream-100">{game.displayDice ?? '—'}</span>
+                    <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
+                  </p>
+                  <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/60">
+                    {t.diceDragHint}
                   </p>
                 </div>
               </div>
@@ -275,45 +442,6 @@ export function GameScreen({
                   </div>
                 </div>
               ) : null}
-            </Panel>
-
-            <Panel className="p-4">
-              <ul className="space-y-2.5">
-                {state.players.map((p) => {
-                  const isCurrent = p.color === current.color;
-                  const pc = getCharacterById(p.characterId ?? 'fares-alger');
-                  const inBase = p.tokens.filter((tkn) => tkn.progress === -1).length;
-                  return (
-                    <li
-                      key={p.color}
-                      className={cn(
-                        'flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition',
-                        isCurrent ? 'bg-[var(--theme-surface2)] shadow-dz-pop' : 'border-transparent bg-night-950/30',
-                      )}
-                      style={isCurrent ? { borderColor: PLAYER_HEX[p.color].main } : undefined}
-                    >
-                      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2" style={{ borderColor: PLAYER_HEX[p.color].main }}>
-                        <CharacterArt character={pc} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate font-extrabold text-cream-50">{p.name}</span>
-                          <TokenDot color={p.color} className="h-3.5 w-3.5 shrink-0" />
-                        </span>
-                        <span className="block truncate text-xs font-semibold text-cream-200/60">
-                          {pc.name[lang]} · {p.kind === 'ai' ? `${t.aiLabel} (${difficultyLabel(t, p.aiDifficulty)})` : t.humanLabel}
-                        </span>
-                        <span className="mt-0.5 block text-xs font-bold text-cream-200/55">
-                          {t.finishedTokensLabel} <span className="dz-ltr">{finishedCount(p)}/4</span> · {t.capturesLabel}{' '}
-                          <span className="dz-ltr">{p.captures}</span> · {t.tokensInBaseLabel}{' '}
-                          <span className="dz-ltr">{inBase}</span>
-                        </span>
-                      </span>
-                      {isCurrent ? <Badge tone="gold">{t.currentTurn}</Badge> : null}
-                    </li>
-                  );
-                })}
-              </ul>
             </Panel>
           </div>
         </div>

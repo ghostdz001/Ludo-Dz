@@ -74,7 +74,7 @@ function EnvMotif({ envId, mid, near }: { envId: string; mid: string; near: stri
   }
 }
 
-/** The 12 unique signature accessories (one per character). */
+/** The 13 unique signature accessories (one per character). */
 function Accessory({ character }: { character: GameCharacter }) {
   const p = character.palette;
   const gold = '#FFC857';
@@ -182,6 +182,19 @@ function Accessory({ character }: { character: GameCharacter }) {
           ].map(([x, y], i) => (
             <ellipse key={i} cx={x} cy={y} rx={6.4} ry={8.4} fill={i % 2 ? '#B45F10' : '#D97706'} stroke="#7A4A10" strokeWidth={1.2} transform={`rotate(${(i % 3) * 9 - 9} ${x} ${y})`} />
           ))}
+        </g>
+      );
+    case 'olive-branch':
+      return (
+        <g>
+          <path d="M140 180 Q152 156 158 130" fill="none" stroke="#4E7A3A" strokeWidth={3.4} strokeLinecap="round" />
+          <ellipse cx={146} cy={164} rx={9} ry={4} fill="#5E9150" transform="rotate(-42 146 164)" />
+          <ellipse cx={154} cy={156} rx={9} ry={4} fill="#6FA35C" transform="rotate(34 154 156)" />
+          <ellipse cx={150} cy={146} rx={8.5} ry={3.8} fill="#5E9150" transform="rotate(-36 150 146)" />
+          <ellipse cx={157} cy={139} rx={8} ry={3.6} fill="#6FA35C" transform="rotate(28 157 139)" />
+          <circle cx={149} cy={158} r={4.6} fill="#3E5E2E" stroke="#2C471E" strokeWidth={1.2} />
+          <circle cx={156} cy={149} r={4.2} fill="#4E7A3A" stroke="#2C471E" strokeWidth={1.2} />
+          <circle cx={153} cy={168} r={4} fill="#3E5E2E" stroke="#2C471E" strokeWidth={1.2} />
         </g>
       );
     default:
