@@ -30,7 +30,7 @@ export function BrandWordmark({ t, compact = false }: { t: { brandName: string; 
         <span className="block text-xl font-black tracking-tight text-cream-100">
           {t.brandName}
         </span>
-        <span className="dz-ltr mt-1 block text-[10px] font-bold tracking-[0.32em] text-gold-400">
+        <span className="dz-ltr mt-1 block text-xs font-bold tracking-[0.32em] text-gold-400">
           {t.brandSub}
         </span>
       </span>

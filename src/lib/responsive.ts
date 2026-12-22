@@ -28,9 +28,13 @@ export type BoardFitKind = 'portrait' | 'landscape' | 'desktop';
 
 /** Vertical chrome (headers/nav/padding) reserved above/below the board. */
 export const BOARD_CHROME_PX: Record<BoardFitKind, number> = {
-  portrait: 250,
+  // Portrait: app header + nav clearance + in-game header + panel padding
+  // (+ sidebar slice on short screens; the legend is hidden there).
+  portrait: 352,
+  // Phone landscape (very short viewports; frame min-height applies).
+  // Taller landscape/desktop viewports reserve 236px in CSS instead.
   landscape: 150,
-  desktop: 170,
+  desktop: 236,
 };
 
 /**

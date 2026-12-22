@@ -224,15 +224,18 @@ body.ludo-locked {
 .dz-safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
 .dz-safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
 
-/* Game screen becomes a fixed-height frame during a match: page scroll
-   is locked, the sidebar scrolls internally (see GameScreen). */
+/* Game screen becomes a fixed-height frame during a match: page scroll is locked, the sidebar scrolls internally (see GameScreen). */
 .ludo-game-root { touch-action: manipulation; overscroll-behavior: none; }
 .ludo-game-frame {
-  height: calc(100dvh - 15.9rem);
+  height: calc(100vh - 196px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  height: calc(100dvh - 196px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   min-height: 340px;
 }
 @media (min-width: 768px) {
-  .ludo-game-frame { height: calc(100dvh - 6.5rem); }
+  .ludo-game-frame {
+    height: calc(100vh - 104px - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px));
+  }
 }
 .ludo-game-grid {
   display: grid;
@@ -248,6 +251,9 @@ body.ludo-locked {
     grid-template-rows: minmax(0, 1fr);
   }
 }
+@media (orientation: landscape) and (max-height: 640px) {
+  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 280px; }
+}
 @media (min-width: 1024px) {
   .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 330px; }
 }
@@ -260,18 +266,41 @@ body.ludo-locked {
   min-width: 0;
 }
 /* Board width is viewport-aware: capped by BOTH width and height so the
-   board (and dice row below it in the sidebar) stays fully visible.
-   Mirrors boardCssWidth() in src/lib/responsive.ts. */
-.ludo-board-fit { width: min(100%, calc(100dvh - 250px)); }
-@media (orientation: landscape) and (max-height: 640px) {
-  .ludo-board-fit { width: min(100%, calc(100dvh - 150px)); }
+   board (and dice row below it in the sidebar) stays fully reachable.
+   Portrait chrome (352px) reserves app header + in-game header + panel
+   padding + a slice of sidebar; taller landscape/desktop use 236px.
+   Mirrors BOARD_CHROME_PX in src/lib/responsive.ts (phone-landscape 150px
+   relies on the frame's 340px min-height on very short viewports). */
+.ludo-board-fit { width: min(100%, calc(100vh - 352px)); width: min(100%, calc(100dvh - 352px)); }
+@media (orientation: landscape) {
+  .ludo-board-fit { width: min(100%, calc(100vh - 236px)); width: min(100%, calc(100dvh - 236px)); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .ludo-board-fit { width: min(100%, calc(100vh - 150px)); width: min(100%, calc(100dvh - 150px)); }
 }
 @media (min-width: 1024px) {
-  .ludo-board-fit { width: min(100%, calc(100dvh - 170px)); }
+  .ludo-board-fit { width: min(100%, calc(100vh - 236px)); width: min(100%, calc(100dvh - 236px)); }
 }
 .ludo-sidebar-scroll {
   overflow-y: auto;
   min-height: 0;
   overscroll-behavior: contain;
   padding-inline-end: 2px;
+}
+/* Final-review fixes (PR #4): on short viewports reclaim vertical space —
+   the legend and the in-game header subtitle are dropped, and in short
+   landscape the app chrome (aside / mobile header / bottom nav, reachable
+   again via the pause menu's exit actions) is hidden during a match so
+   the board cell is not squeezed to ~76px at 800x360. */
+@media (max-height: 640px) {
+  .ludo-board-legend { display: none; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .ludo-game-header-sub { display: none; }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  .ludo-in-game .ludo-app-aside,
+  .ludo-in-game .ludo-app-mobileheader,
+  .ludo-in-game .ludo-app-bottomnav { display: none !important; }
+  .ludo-in-game .ludo-app-main { padding-top: 12px; padding-bottom: 12px; }
 }

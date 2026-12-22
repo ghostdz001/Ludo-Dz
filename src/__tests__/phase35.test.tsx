@@ -19,13 +19,19 @@ describe('Phase 3.5A responsive board sizing', () => {
   it('800x360 landscape: board never exceeds available height', () => {
     const w = boardCssWidth(800, 360, 'landscape');
     expect(w).toBeLessThanOrEqual(360 - 150); // height-capped, not width-capped
-    expect(w).toBeGreaterThan(150);
+    expect(w).toBeGreaterThan(180);
   });
 
-  it('320x568 portrait: board fits the padded width', () => {
+  it('320x568 portrait: board fits the padded width and the short frame', () => {
     const w = boardCssWidth(320, 568, 'portrait');
     expect(w).toBeLessThanOrEqual(320 - 32);
-    expect(w).toBeGreaterThan(200);
+    expect(w).toBeGreaterThan(180);
+    // Final-review fit (mirrors the CSS constants): the env-aware frame is
+    // 568-196=372px tall; after the in-game header (~52px incl. gap) the
+    // grid has ~320px. Board (<=216) + panel padding (24) + grid gap (16)
+    // must leave the sidebar a scrollable slice (>= 64px) for the dice.
+    expect(w).toBeLessThanOrEqual(216);
+    expect(320 - (w + 24 + 16)).toBeGreaterThanOrEqual(64);
   });
 
   it('390x844 / 430x932 phones and 1024x768 tablet stay within viewport', () => {

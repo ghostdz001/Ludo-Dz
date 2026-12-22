@@ -105,16 +105,16 @@ export function GameScreen({
   return (
     <div className={result ? 'mx-auto max-w-6xl space-y-5' : 'ludo-game-root ludo-game-frame mx-auto flex w-full max-w-6xl flex-col gap-3'}>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="ludo-game-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-dz-pop" style={{ background: PLAYER_HEX[current.color].main }}>
             <Icon name="dice" className="h-6 w-6" />
           </span>
-          <div>
-            <h1 className="text-xl font-black text-cream-50 sm:text-2xl">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-black text-cream-50 sm:text-2xl">
               {t.turnOf} {current.name}
             </h1>
-            <p className="text-[13px] font-bold text-cream-200/65">
+            <p className="ludo-game-header-sub text-[13px] font-bold text-cream-200/65">
               <span className="dz-ltr">{state.players.length}</span> · {t.currentTurn}
             </p>
           </div>
@@ -209,7 +209,7 @@ export function GameScreen({
               onTokenClick={game.clickToken}
               onDestinationClick={game.clickDestination}
             />
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
+            <div className="ludo-board-legend mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
               <span className="inline-flex items-center gap-1.5">
                 <Icon name="star" className="h-4 w-4 text-gold-500" />
                 {t.legendSafe}

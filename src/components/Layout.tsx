@@ -59,7 +59,7 @@ export function Layout({
   };
 
   return (
-    <div className="dz-backdrop min-h-dvh">
+    <div className={cn('dz-backdrop min-h-dvh', screen === 'game' && 'ludo-in-game')}>
       <div className="dz-dotgrid pointer-events-none fixed inset-0" aria-hidden="true" />
       <div
         key={patternClass}
@@ -69,7 +69,7 @@ export function Layout({
 
       <div className="relative mx-auto flex w-full max-w-7xl">
         {/* ---------- Desktop sidebar ---------- */}
-        <aside className="dz-bar sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 px-5 py-6 backdrop-blur md:flex">
+        <aside className="dz-bar ludo-app-aside sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 px-5 py-6 backdrop-blur md:flex">
           <button type="button" onClick={() => go('home')} className="text-start" aria-label={t.brandSub}>
             <BrandWordmark t={t} />
           </button>
@@ -112,7 +112,7 @@ export function Layout({
                 <span className="block truncate text-sm font-extrabold text-cream-50">
                   {profileName.trim() || t.navProfile}
                 </span>
-                <span className="dz-ltr block text-[10px] font-bold tracking-[0.25em] text-gold-400">{t.brandSub}</span>
+                <span className="dz-ltr block text-xs font-bold tracking-[0.25em] text-gold-400">{t.brandSub}</span>
               </span>
             </button>
             <p className="px-1 text-xs leading-relaxed text-cream-200/50">{t.footerNote}</p>
@@ -122,7 +122,7 @@ export function Layout({
         {/* ---------- Main column ---------- */}
         <div className="min-w-0 flex-1">
           {/* Mobile top bar */}
-          <header className="dz-bar sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur md:hidden">
+          <header className="dz-bar ludo-app-mobileheader sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur md:hidden">
             <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
               <BrandWordmark t={t} compact />
             </button>
@@ -152,13 +152,13 @@ export function Layout({
               </button>
             </div>
           ) : null}
-          <main className="px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-10">{children}</main>
+          <main className="ludo-app-main px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-10">{children}</main>
         </div>
       </div>
 
       {/* ---------- Mobile bottom navigation ---------- */}
       <nav
-        className="dz-bar fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="dz-bar ludo-app-bottomnav fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label={t.brandName}
       >
         <DzFlagStrip className="h-1 rounded-none opacity-80" />
