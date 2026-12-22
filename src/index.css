@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+/* ============================================================
+   LUDO DZ — Design System (Phase 1)
+   Algerian identity: deep green night, DZ red, warm cream, gold.
+   Arabic-first typography (Cairo) with complete RTL behavior.
+   ============================================================ */
+
+@theme {
+  --font-sans: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+
+  /* Night greens (backgrounds) */
+  --color-night-950: #04150e;
+  --color-night-900: #06231a;
+  --color-night-850: #082e21;
+  --color-night-800: #0a3d2c;
+  --color-night-700: #0e4d36;
+
+  /* DZ green scale */
+  --color-dz-700: #005c2e;
+  --color-dz-600: #006233;
+  --color-dz-500: #007a3d;
+  --color-dz-400: #0b8a46;
+  --color-dz-300: #2ea44f;
+
+  /* DZ red */
+  --color-dzred-600: #b50d2c;
+  --color-dzred-500: #d21034;
+  --color-dzred-400: #e63350;
+
+  /* Player colours (board identity) */
+  --color-player-green: #1db954;
+  --color-player-red: #e63b4e;
+  --color-player-blue: #2e7de9;
+  --color-player-yellow: #ffc21f;
+
+  /* Warm surfaces */
+  --color-cream-50: #fffaf0;
+  --color-cream-100: #fff6e5;
+  --color-cream-200: #f6e8c8;
+  --color-cream-300: #ecd9a8;
+
+  /* Gold accent */
+  --color-gold-600: #c99327;
+  --color-gold-500: #e0aa3e;
+  --color-gold-400: #ffc857;
+
+  --shadow-dz-card: 0 18px 40px -18px rgb(0 0 0 / 0.55);
+  --shadow-dz-pop: 0 10px 24px -8px rgb(0 0 0 / 0.45);
+  --shadow-dz-glow: 0 0 0 1px rgb(255 200 87 / 0.35), 0 12px 32px -10px rgb(224 170 62 / 0.45);
+
+  --animate-float-slow: floatY 6s ease-in-out infinite;
+  --animate-float-med: floatY 4.2s ease-in-out infinite;
+  --animate-dice-tumble: diceTumble 7s ease-in-out infinite;
+  --animate-fade-up: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-token-hop: tokenHop 2.4s ease-in-out infinite;
+}
+
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes diceTumble {
+  0%, 100% { transform: rotate(-6deg) translateY(0); }
+  25% { transform: rotate(4deg) translateY(-8px); }
+  50% { transform: rotate(-3deg) translateY(-2px); }
+  75% { transform: rotate(7deg) translateY(-6px); }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes tokenHop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-6px); }
+  60% { transform: translateY(0); }
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--color-night-950);
+  color: var(--color-cream-100);
+  min-height: 100dvh;
+}
+
+/* Subtle Algerian geometric backdrop: layered radial glows + fine dot grid */
+.dz-backdrop {
+  background:
+    radial-gradient(900px 520px at 85% -10%, rgb(0 122 61 / 0.35), transparent 60%),
+    radial-gradient(760px 480px at 8% 110%, rgb(210 16 52 / 0.20), transparent 55%),
+    radial-gradient(560px 360px at 50% 45%, rgb(255 200 87 / 0.07), transparent 60%),
+    linear-gradient(180deg, #082e21 0%, #06231a 45%, #04150e 100%);
+}
+.dz-dotgrid {
+  background-image: radial-gradient(rgb(255 246 229 / 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Focus visibility for keyboard users (RTL-safe) */
+:focus-visible {
+  outline: 3px solid var(--color-gold-400);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Respect the in-app "reduced motion" setting as well as the OS preference */
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin elegant scrollbars inside panels */
+.dz-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.dz-scroll::-webkit-scrollbar-thumb { background: rgb(255 200 87 / 0.35); border-radius: 999px; }
+.dz-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* Numeric/Latin runs inside Arabic text (player names, DZ badge) stay LTR-ish */
+.dz-ltr { direction: ltr; unicode-bidi: isolate; }

@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import type { Translations } from '../i18n/translations';
+import { WILAYAS } from '../data/wilayas';
+import { PLAYER_COLOR_ORDER, type PlayerColor, type PlayerProfile, type ScreenId } from '../lib/types';
+import { Icon } from '../components/Icon';
+import { GoldButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
+import { cn } from '../lib/cn';
+
+const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
+  green: 'colorGreen',
+  red: 'colorRed',
+  blue: 'colorBlue',
+  yellow: 'colorYellow',
+};
+
+function initials(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? trimmed.slice(0, 2).toUpperCase() : 'DZ';
+}
+
+const inputCls =
+  'w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3 font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-gold-400';
+
+export function ProfileScreen({
+  t,
+  profile,
+  onSave,
+  onNavigate,
+}: {
+  t: Translations;
+  profile: PlayerProfile;
+  onSave: (p: PlayerProfile) => void;
+  onNavigate: (s: ScreenId) => void;
+}) {
+  const [draft, setDraft] = useState<PlayerProfile>(profile);
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  // Keep the form in sync when local data is reset from Settings.
+  useEffect(() => setDraft(profile), [profile]);
+
+  const save = () => {
+    onSave({ ...draft, name: draft.name.trim() });
+    setSavedFlash(true);
+    window.setTimeout(() => setSavedFlash(false), 2600);
+  };
+
+  const stats = [
+    { label: t.statMatches, value: 0, icon: 'play' as const },
+    { label: t.statWins, value: 0, icon: 'trophy' as const },
+    { label: t.statPoints, value: 0, icon: 'star' as const },
+  ];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8">
+      <ScreenHeader
+        title={t.profileTitle}
+        subtitle={t.profileSubtitle}
+        icon={<Icon name="user" className="h-7 w-7" />}
+        onBack={() => onNavigate('home')}
+        backLabel={t.back}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <Panel className="animate-fade-up p-6">
+          <div className="mb-6 flex items-center gap-4">
+            <span className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xl font-black text-night-900 shadow-dz-glow">
+              {initials(draft.name)}
+              <TokenDot color={draft.favoriteColor} className="absolute -bottom-1 -end-1 h-6 w-6 border-night-900" />
+            </span>
+            <div>
+              <p className="text-lg font-black text-cream-50">{draft.name.trim() || t.profileTitle}</p>
+              <p className="text-sm font-semibold text-cream-200/70">
+                {draft.wilaya} · {t[COLOR_LABEL[draft.favoriteColor]]}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <label htmlFor="profile-name" className="mb-2 block text-sm font-extrabold text-cream-100">
+                {t.profileNameLabel}
+              </label>
+              <input
+                id="profile-name"
+                type="text"
+                value={draft.name}
+                maxLength={32}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                placeholder={t.profileNamePlaceholder}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="profile-wilaya" className="mb-2 block text-sm font-extrabold text-cream-100">
+                {t.profileWilayaLabel}
+              </label>
+              <select
+                id="profile-wilaya"
+                value={draft.wilaya}
+                onChange={(e) => setDraft({ ...draft, wilaya: e.target.value })}
+                className={cn(inputCls, 'appearance-none')}
+              >
+                {WILAYAS.map((w) => (
+                  <option key={w} value={w} className="bg-night-900 text-cream-50">
+                    {w}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs font-semibold text-cream-200/50">
+                <span className="dz-ltr">58</span> {t.profileWilayaLabel}
+              </p>
+            </div>
+
+            <fieldset>
+              <legend className="mb-2.5 text-sm font-extrabold text-cream-100">{t.profileColorLabel}</legend>
+              <div className="flex flex-wrap gap-3" role="radiogroup" aria-label={t.profileColorLabel}>
+                {PLAYER_COLOR_ORDER.map((color) => {
+                  const selected = draft.favoriteColor === color;
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={t[COLOR_LABEL[color]]}
+                      onClick={() => setDraft({ ...draft, favoriteColor: color })}
+                      className={cn(
+                        'flex flex-col items-center gap-1.5 rounded-2xl border px-4 py-3 transition',
+                        selected
+                          ? 'border-gold-400 bg-gold-400/10 shadow-dz-glow'
+                          : 'border-cream-100/12 bg-night-900/60 hover:border-cream-100/30',
+                      )}
+                    >
+                      <TokenDot color={color} className="h-8 w-8" />
+                      <span className="text-xs font-extrabold" style={{ color: colorHex(color) }}>
+                        {t[COLOR_LABEL[color]]}
+                      </span>
+                      {selected ? <Icon name="check" className="h-3.5 w-3.5 text-gold-400" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <GoldButton onClick={save}>
+              <Icon name="save" className="h-5 w-5" />
+              {t.profileSave}
+            </GoldButton>
+            {savedFlash ? (
+              <span className="inline-flex items-center gap-2 text-sm font-extrabold text-emerald-300" role="status">
+                <Icon name="check" className="h-4 w-4" />
+                {t.profileSaved}
+              </span>
+            ) : null}
+          </div>
+        </Panel>
+
+        <Panel className="animate-fade-up h-fit p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-black text-cream-50">
+            <Icon name="trophy" className="h-5 w-5 text-gold-400" />
+            {t.statsTitle}
+          </h2>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            {stats.map((s) => (
+              <div key={s.label} className="rounded-2xl border border-cream-100/10 bg-night-900/70 px-2 py-4">
+                <Icon name={s.icon} className="mx-auto h-5 w-5 text-gold-400" />
+                <p className="mt-1.5 text-2xl font-black text-cream-50">
+                  <span className="dz-ltr">{s.value}</span>
+                </p>
+                <p className="text-xs font-bold text-cream-200/65">{s.label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm leading-relaxed text-cream-200/70">{t.statsEmptyNote}</p>
+        </Panel>
+      </div>
+    </div>
+  );
+}

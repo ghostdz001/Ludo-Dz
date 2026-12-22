@@ -1,0 +1,161 @@
+import type { ReactNode } from 'react';
+import { cn } from '../lib/cn';
+import type { ScreenId } from '../lib/types';
+import type { Translations } from '../i18n/translations';
+import { BrandWordmark, DzFlagStrip } from './BrandLogo';
+import { Icon, type IconName } from './Icon';
+import { TokenDot } from './ui';
+
+interface NavItem {
+  id: ScreenId;
+  label: string;
+  icon: IconName;
+}
+
+function navItems(t: Translations): NavItem[] {
+  return [
+    { id: 'home', label: t.navHome, icon: 'home' },
+    { id: 'modes', label: t.navModes, icon: 'play' },
+    { id: 'howto', label: t.navHowto, icon: 'book' },
+    { id: 'profile', label: t.navProfile, icon: 'user' },
+    { id: 'settings', label: t.navSettings, icon: 'gear' },
+  ];
+}
+
+function initials(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'DZ';
+  return trimmed.slice(0, 2).toUpperCase();
+}
+
+export function Layout({
+  screen,
+  onNavigate,
+  t,
+  profileName,
+  profileColor,
+  children,
+}: {
+  screen: ScreenId;
+  onNavigate: (s: ScreenId) => void;
+  t: Translations;
+  profileName: string;
+  profileColor: string;
+  children: ReactNode;
+}) {
+  const items = navItems(t);
+  const go = (s: ScreenId) => {
+    onNavigate(s);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="dz-backdrop min-h-dvh">
+      <div className="dz-dotgrid pointer-events-none fixed inset-0" aria-hidden="true" />
+
+      <div className="relative mx-auto flex w-full max-w-7xl">
+        {/* ---------- Desktop sidebar ---------- */}
+        <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 bg-night-900/70 px-5 py-6 backdrop-blur md:flex">
+          <button type="button" onClick={() => go('home')} className="text-start" aria-label={t.brandSub}>
+            <BrandWordmark t={t} />
+          </button>
+          <DzFlagStrip />
+
+          <nav className="flex flex-col gap-1.5" aria-label={t.brandName}>
+            {items.map((item) => {
+              const active = screen === item.id || (item.id === 'modes' && screen === 'setup');
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => go(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex items-center gap-3 rounded-2xl px-4 py-3 text-start text-[15px] font-bold transition',
+                    active
+                      ? 'bg-gradient-to-l from-dz-500/90 to-dz-600/60 text-white shadow-dz-pop'
+                      : 'text-cream-200/85 hover:bg-cream-100/10 hover:text-cream-50',
+                  )}
+                >
+                  <Icon name={item.icon} className="h-5 w-5 shrink-0" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="mt-auto space-y-4">
+            <button
+              type="button"
+              onClick={() => go('profile')}
+              className="flex w-full items-center gap-3 rounded-2xl border border-cream-100/10 bg-night-850 px-4 py-3 text-start transition hover:bg-night-800"
+            >
+              <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-sm font-black text-night-900">
+                {initials(profileName)}
+                <TokenDot color={profileColor} className="absolute -bottom-0.5 -end-0.5 h-4 w-4 border-night-900" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-extrabold text-cream-50">
+                  {profileName.trim() || t.navProfile}
+                </span>
+                <span className="dz-ltr block text-[10px] font-bold tracking-[0.25em] text-gold-400">{t.brandSub}</span>
+              </span>
+            </button>
+            <p className="px-1 text-[11px] leading-relaxed text-cream-200/50">{t.footerNote}</p>
+          </div>
+        </aside>
+
+        {/* ---------- Main column ---------- */}
+        <div className="min-w-0 flex-1">
+          {/* Mobile top bar */}
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cream-100/10 bg-night-900/85 px-4 py-3 backdrop-blur md:hidden">
+            <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
+              <BrandWordmark t={t} compact />
+            </button>
+            <button
+              type="button"
+              onClick={() => go('profile')}
+              className="relative grid h-10 w-10 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xs font-black text-night-900"
+              aria-label={t.navProfile}
+            >
+              {initials(profileName)}
+              <TokenDot color={profileColor} className="absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 border-night-900" />
+            </button>
+          </header>
+
+          <main className="px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-10">{children}</main>
+        </div>
+      </div>
+
+      {/* ---------- Mobile bottom navigation ---------- */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 bg-night-900/92 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        aria-label={t.brandName}
+      >
+        <DzFlagStrip className="h-1 rounded-none opacity-80" />
+        <div className="grid grid-cols-5">
+          {items.map((item) => {
+            const active = screen === item.id || (item.id === 'modes' && screen === 'setup');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => go(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-bold transition',
+                  active ? 'text-gold-400' : 'text-cream-200/70 hover:text-cream-50',
+                )}
+              >
+                <span className={cn('grid h-9 w-12 place-items-center rounded-xl', active && 'bg-dz-500/25')}>
+                  <Icon name={item.icon} className="h-5 w-5" />
+                </span>
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

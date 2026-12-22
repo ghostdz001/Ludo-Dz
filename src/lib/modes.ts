@@ -1,0 +1,49 @@
+import type { Translations } from '../i18n/translations';
+import type { IconName } from '../components/Icon';
+import type { ScreenId } from './types';
+
+export interface GameMode {
+  id: 'local' | 'cpu' | 'online';
+  icon: IconName;
+  title: string;
+  desc: string;
+  /** Only local setup exists in Phase 1. Everything else is honestly labelled coming-soon. */
+  available: boolean;
+  badge: string;
+  target?: ScreenId;
+}
+
+/**
+ * Single source of truth for game modes, used by Home and Modes screens.
+ * Phase 1 ships local setup only — CPU and online are disabled placeholders
+ * with truthful labels (never fake functionality).
+ */
+export function getModes(t: Translations): GameMode[] {
+  return [
+    {
+      id: 'local',
+      icon: 'users',
+      title: t.modeLocalTitle,
+      desc: t.modeLocalDesc,
+      available: true,
+      badge: t.modeLocalBadge,
+      target: 'setup',
+    },
+    {
+      id: 'cpu',
+      icon: 'cpu',
+      title: t.modeCpuTitle,
+      desc: t.modeCpuDesc,
+      available: false,
+      badge: t.comingSoon,
+    },
+    {
+      id: 'online',
+      icon: 'globe',
+      title: t.modeOnlineTitle,
+      desc: t.modeOnlineDesc,
+      available: false,
+      badge: t.comingSoon,
+    },
+  ];
+}

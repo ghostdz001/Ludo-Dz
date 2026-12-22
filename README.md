@@ -1,132 +1,84 @@
-# LUDO PIXEL
+# 🇩🇿 LUDO DZ — لودو DZ
 
-A complete, local-first retro arcade Ludo game for desktop and mobile browsers. One human player (Red) races three autonomous CPU rivals. The project includes accurate movement rules, step-by-step SVG animation, synthesized chiptune audio, adaptive AI, campaign levels, achievements, local rankings, and resumable matches.
+لعبة اللودو الجزائرية. **المرحلة 1 (الحالية):** الهوية البصرية الجزائرية، نظام التصميم،
+واجهة عربية كاملة مع دعم RTL، التخطيط المتجاوب، التنقل، والشاشات الأولية —
+من الصفر، بدون أي كود من مشاريع سابقة.
 
-## Run locally
+> ⚠️ **حالة المرحلة 1 بصراحة:** لا يوجد بعد محرك لعب قابل للعب، ولا ذكاء اصطناعي،
+> ولا لعب أونلاين. أنماط «ضد الكمبيوتر» و«أونلاين» معطّلة ومكتوب عليها «قريباً»،
+> وزر «بدء المباراة» معطّل مع شرح — حتى تصل المرحلة الثانية. ما يعمل اليوم:
+> التنقل بين الشاشات، إعداد اللاعبين المحليين (2–4) وحفظه، الملف الشخصي،
+> الإعدادات (اللغة عربي/فرنسي/إنجليزي مع تبديل RTL/LTR، الصوت، تقليل الحركة)،
+> وقواعد اللعب مكتوبة.
 
-Requirements: Node.js 20+ and npm.
+## التشغيل
+
+المتطلبات: Node.js 20+ و npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. To make and preview a production build:
+ثم افتح الرابط الذي يطبعه Vite (افتراضياً `http://localhost:5173`).
+
+التحقق والإنتاج:
 
 ```bash
-npm run build
-npm run preview
+npm run typecheck   # فحص TypeScript
+npm test            # اختبارات Vitest
+npm run build       # بناء الإنتاج في dist/
+npm run preview     # معاينة بناء الإنتاج
 ```
 
-There is no backend, account, API key, or paid service. The optional Google Fonts request has local monospace fallbacks; gameplay and synthesized audio work without it.
+## ما تم بناؤه في المرحلة 1
 
-## Controls
+- **الهوية:** أخضر ليلي عميق + أحمر العلم الجزائري + ذهبي + كريمي دافئ؛
+  شعار طاولة لودو (أربع قواعد ملونة ونجمة في المنتصف) وخط Cairo العربي.
+- **نظام تصميم** في `src/index.css` (Tailwind v4 theme tokens): ألوان اللاعبين
+  الأربعة، ظلال DZ، حركات هادئة، دعم `prefers-reduced-motion` وتبديل فعلي من الإعدادات.
+- **RTL كامل:** `lang="ar" dir="rtl"` افتراضياً؛ التبديل إلى الفرنسية/الإنجليزية
+  يغيّر `dir` إلى LTR وكل النصوص من قاموس واحد (`src/i18n/translations.ts`).
+- **تخطيط متجاوب:** شريط جانبي على سطح المكتب، شريط علوي + تنقل سفلي على الهاتف.
+- **الشاشات:** الرئيسية (بطل + معاينة طاولة SVG زخرفية)، أنماط اللعب،
+  إعداد المباراة المحلية (عدد اللاعبين والأسماء والألوان، حفظ محلي)،
+  قواعد اللعب (6 خطوات)، الإعدادات، والملف الشخصي (الاسم، الولاية من الـ58،
+  اللون المفضل، إحصائيات صفرية صادقة حتى إطلاق المحرك).
+- **حفظ محلي** (`LocalStorage`، مفتاح `ludo-dz:*:v1`): الإعدادات والملف وإعداد
+  المباراة، مع زر تصفير كامل من الإعدادات. بدون حساب وبدون خادم.
+- **صوت نقرات** مُصنّع بـ Web Audio (بدون ملفات صوتية) يبدأ بعد تفاعل المستخدم.
 
-### Desktop
-
-- **Space** — roll the dice when it is your turn.
-- **Arrow keys** — cycle through legal tokens.
-- **Enter** — move the selected token.
-- **Escape** — pause/resume, or close an open dialog.
-- Every action also has a mouse-accessible button.
-
-### Touch / mobile
-
-- Tap **Roll Dice** or the large dice.
-- Tap a glowing token or its highlighted destination to move immediately.
-- The large Left, Move Token, and Right controls offer an alternative to board taps.
-- The board disables browser touch gestures while interacting with it. The game uses an internal responsive scroll area on small screens rather than accidentally scrolling the page.
-
-## Rules implemented
-
-- Four players and four tokens per player; Red is human and Green, Yellow, and Blue are CPU controlled.
-- A **6** deploys a token from base onto that player's colored start cell.
-- Tokens move clockwise around the shared **52-cell circuit**.
-- A move is legal only when its full dice value can be applied. Tokens already home cannot move.
-- Landing on opposing tokens on a normal track cell captures all of them and returns them to their bases.
-- All four colored starts and all four star cells are safe; captures cannot occur there.
-- After the circuit, tokens enter their own five-cell protected home lane.
-- The center requires an **exact roll**. Overshooting the center is not a legal move.
-- Rolling a 6 grants another roll after the move. A capture or finishing a token also grants a bonus roll.
-- Three consecutive sixes cause an immediate turn forfeit.
-- If a roll has no legal moves, the turn passes automatically.
-- The first player with all four tokens in the center wins; the match ends with the correct victory or defeat screen.
-
-## CPU opponents
-
-- **Easy:** chooses uniformly from real legal moves.
-- **Medium:** values captures, safe landings, deployment, progress, and avoiding immediate threats.
-- **Hard:** projects the post-move board, counts opponents that can capture a destination on their next roll, values escaping danger, protects progress, prioritizes home finishes, and always takes an immediate winning move.
-- CPU personalities add distinct cautious (BIT-07), hunting (NOVA), and racing (BYTE) weightings at Medium/Hard.
-- **Adaptive** campaign difficulty is Easy at level 1, Medium at level 2, and Hard from level 3 onward. A fixed difficulty can instead be selected in Settings.
-- Campaign level increases after each victory, and victory rewards scale with level.
-
-## Scoring and progression
-
-- Movement: **10 points per square**.
-- Deployment: **25 additional points**.
-- Capture: **150 points per captured token**.
-- Finish a token: **300 additional points**.
-- Win: **1,000 + 250 × level points**.
-- Profile statistics include best score, total arcade score, victories, defeats, captures, finished tokens, current/best win streak, campaign level, nine achievements, and a local top-ten leaderboard.
-- Achievement rewards are added to total arcade score once. Match recording is guarded against duplicate rewards.
-
-## Saving
-
-`LocalStorage` holds settings, campaign progress, achievements, rankings, and the latest stable match state.
-
-- **Continue Match** appears when a valid saved game exists.
-- Stable roll/selection states autosave after changes.
-- **Save & Quit** returns to the menu without deleting the active match.
-- Restart starts a fresh board at the same level and difficulty.
-- Finishing a match clears its active save and records its result.
-- Settings includes a two-step campaign data reset.
-
-If browser storage is blocked or full, gameplay continues in memory without crashing.
-
-## Audio and performance
-
-All sound effects and the optional background music are synthesized at runtime with Web Audio oscillators. Audio starts only after user interaction to comply with browser autoplay rules. Sound, music, and reduced motion can be independently changed.
-
-The board is SVG. Only token positions change during movement, AI turns use tracked timeouts, every timeout is canceled on restart/quit/unmount, and paused timers wait instead of advancing hidden gameplay. Audio oscillator nodes disconnect after use and the music sequencer is stopped when disabled.
-
-## Source structure
+## البنية
 
 ```text
+index.html                  lang=ar dir=rtl، خط Cairo، عنوان عربي
 src/
-  App.tsx                    Application screens, input, progress recording
+  main.tsx                  نقطة الدخول
+  App.tsx                   توجيه hash (#/home …)، حالة عالمية، تطبيق اللغة/RTL
+  index.css                 نظام التصميم (Tailwind v4 @theme) + RTL/reduced-motion
+  i18n/translations.ts      نصوص ar (افتراضي) / fr / en — تطابق مفاتيح مُختبَر
+  lib/
+    types.ts                نماذج المرحلة 1 (شاشات، لاعبون، لون، إعدادات)
+    storage.ts              LocalStorage آمن مع قيم افتراضية
+    modes.ts                أوصاف الأنماط — المحلي فقط متاح حالياً (بصدق)
+    sound.ts                نقرة واجهة مُصنّعة
+    cn.ts                   دمج أسماء كلاسات
+  data/wilayas.ts           الولايات الـ58
   components/
-    Board.tsx                 SVG circuit, bases, pawns, legal targets, effects
-    Dice.tsx                  Accessible animated dice and roll controls
-    GameSidebar.tsx           Live turn, player, score, and move dashboard
-    MainMenu.tsx              Animated arcade menu and campaign summary
-    Modals.tsx                Rules, settings, records, pause, result screens
-  game/
-    ai.ts                     Easy/Medium/Hard legal-move evaluation
-    audio.ts                  Web Audio sound effects and music sequencer
-    board.ts                  52-cell geometry, safe cells, lanes, coordinates
-    engine.ts                 Pure movement, capture, turn, score, win rules
-    progress.ts               Achievement and match-result progression
-    storage.ts                Defensive LocalStorage load/save helpers
-    types.ts                  Shared TypeScript game models
-    useLudo.ts                Real-time controller, AI turns, animation timers
-  index.css                   Responsive 8/16-bit visual system
+    BrandLogo.tsx           الشعار + شريط العلم
+    BoardPreview.tsx        معاينة SVG زخرفية للطاولة (غير قابلة للعب)
+    Icon.tsx                أيقونات خطية مرسومة يدوياً
+    Layout.tsx              شريط جانبي/علوي + تنقل سفلي
+    ui.tsx                  أزرار، شارات، مفتاح تبديل، ترويسة شاشة
+  screens/
+    HomeScreen.tsx  ModesScreen.tsx  LocalSetupScreen.tsx
+    HowToPlayScreen.tsx  SettingsScreen.tsx  ProfileScreen.tsx
+  __tests__/                vitest: تطابق الترجمات، صدق الأنماط، عرض الشاشات
 ```
 
-## Rule diagnostics and manual QA
+## المرحلة التالية (Phase 2 — لم تُبنَ بعد)
 
-Development startup runs eight deterministic engine diagnostics from `src/game/engineChecks.ts` and reports them in the browser console. They cover circuit integrity, deployment, capture scoring, safe cells, exact home, turn bonuses, automatic passing/three-six forfeits, and victory detection. The checks do not run in production.
-
-Manual gameplay QA checklist:
-
-1. **Deploy on six:** roll until a 6; only base deployment and legal active-token moves are offered.
-2. **No six at base:** with all tokens based, non-six rolls show no legal moves and pass automatically.
-3. **Capture:** land on a rival on a non-safe square; it returns to its base, +150 is awarded, and a bonus roll is granted.
-4. **Safe squares:** land on a star or occupied colored start; no capture occurs.
-5. **Home lane:** complete a circuit and verify entry into only the token's colored lane; rivals cannot enter or capture there.
-6. **Exact finish:** near the center, rolls larger than the remaining distance are excluded; the exact roll finishes the token and grants +300 plus a bonus roll.
-7. **Bonus and overload:** verify another roll after a 6, capture, or home finish; three consecutive sixes forfeit the turn.
-8. **Victory/defeat:** finish all four Red tokens for victory, or allow a CPU to finish first for game over.
-9. **Restart/continue:** restart for sixteen based tokens and zero match score; quit and use Continue to restore the saved position.
-10. **Progress:** win to advance a level, verify higher adaptive AI, and check leaderboard/achievements after the result is recorded.
-11. **Inputs:** repeat roll/select/move with keyboard only and with touch only; Escape must freeze pending AI/dice/movement timers.
+محرك اللعب الكامل (حركة القطع، الأكل، المناطق الآمنة، البيت الدقيق، الأدوار)،
+الطاولة التفاعلية والرسوم المتحركة بالخطوات، النرد، ومنع غيرها: لا أونلاين
+ولا ذكاء اصطناعي في هذه المرحلة. زر «بدء المباراة» سيُفعَّل عندها، وسيستهلك
+إعداد المرحلة 1 المحفوظ كما هو.
