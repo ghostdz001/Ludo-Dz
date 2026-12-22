@@ -39,11 +39,15 @@ export function HomeScreen({
   lang = 'ar',
   character = getCharacterById('fares-alger'),
   onNavigate,
+  hasSavedMatch = false,
+  onContinueMatch,
 }: {
   t: Translations;
   lang?: Lang;
   character?: GameCharacter;
   onNavigate: (s: ScreenId) => void;
+  hasSavedMatch?: boolean;
+  onContinueMatch?: () => void;
 }) {
   const modes = getModes(t);
   const features = [
@@ -80,6 +84,12 @@ export function HomeScreen({
               <Icon name="book" className="h-5 w-5" />
               {t.heroCtaRules}
             </GhostButton>
+            {hasSavedMatch && onContinueMatch ? (
+              <GhostButton onClick={onContinueMatch}>
+                <Icon name="play" className="h-5 w-5" filled />
+                {t.continueMatch}
+              </GhostButton>
+            ) : null}
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-2.5" aria-label={t.brandSub}>

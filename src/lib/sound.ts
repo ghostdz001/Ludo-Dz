@@ -38,3 +38,73 @@ export function playClick(): void {
     gain.disconnect();
   };
 }
+
+/* ---- Phase 3 game sounds (synthesized, optional, no assets) ---- */
+
+function tone(freqFrom: number, freqTo: number, dur: number, type: OscillatorType, vol = 0.1, delay = 0): void {
+  const ac = getContext();
+  if (!ac) return;
+  const t = ac.currentTime + delay;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freqFrom, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqTo), t + dur);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+  osc.onended = () => {
+    osc.disconnect();
+    gain.disconnect();
+  };
+}
+
+function noiseBurst(dur = 0.18, vol = 0.12, delay = 0): void {
+  const ac = getContext();
+  if (!ac) return;
+  const t = ac.currentTime + delay;
+  const len = Math.floor(ac.sampleRate * dur);
+  const buffer = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ac.createBufferSource();
+  src.buffer = buffer;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(gain).connect(ac.destination);
+  src.start(t);
+}
+
+/** Dice rattling in the cup + landing clicks. */
+export function playDice(): void {
+  noiseBurst(0.22, 0.1);
+  tone(900, 500, 0.06, 'square', 0.04);
+  tone(700, 420, 0.06, 'square', 0.04, 0.12);
+}
+
+/** One token step. */
+export function playStep(): void {
+  tone(520, 720, 0.055, 'sine', 0.07);
+}
+
+/** Token captured and sent home. */
+export function playCapture(): void {
+  noiseBurst(0.16, 0.12);
+  tone(340, 110, 0.22, 'sawtooth', 0.09);
+  tone(220, 90, 0.26, 'square', 0.06, 0.08);
+}
+
+/** Token reaches the centre / finishes. */
+export function playHome(): void {
+  tone(523, 523, 0.12, 'sine', 0.09);
+  tone(659, 659, 0.12, 'sine', 0.09, 0.1);
+  tone(784, 784, 0.2, 'sine', 0.1, 0.2);
+}
+
+/** Victory arpeggio. */
+export function playWin(): void {
+  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.1, i * 0.13));
+}

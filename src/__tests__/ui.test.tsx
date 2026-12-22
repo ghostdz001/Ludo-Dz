@@ -13,12 +13,12 @@ describe('Phase 1 screens (Arabic by default)', () => {
     expect(screen.getByText(ar.heroTitle)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: new RegExp(ar.heroCtaPlay) })).toBeInTheDocument();
     // online must be labelled coming soon, never presented as playable
-    expect(screen.getAllByText(ar.comingSoon).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(ar.comingSoon).length).toBeGreaterThanOrEqual(1); // online only (CPU became real in Phase 3)
   });
 
-  it('modes screen only opens local setup', () => {
+  it('modes screen opens local + CPU setup (Phase 3), online stays locked', () => {
     render(<ModesScreen t={t} onNavigate={() => undefined} />);
-    expect(screen.getByRole('button', { name: new RegExp(ar.openSetup) })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: new RegExp(ar.openSetup) })).toHaveLength(2);
     expect(screen.getByText(ar.modeOnlineTitle)).toBeInTheDocument();
   });
 

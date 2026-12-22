@@ -1,6 +1,6 @@
 /** Shared Phase 1 models. The Phase 2 game engine will build on these. */
 
-export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters';
+export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game';
 
 /** Phase 2 selection state: the chosen character + permanently unlocked ids. */
 export interface SelectionState {
@@ -32,13 +32,28 @@ export interface PlayerProfile {
   favoriteColor: PlayerColor;
 }
 
+export type SeatKind = 'human' | 'ai';
+export type AIDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface LocalPlayerConfig {
   id: string;
   color: PlayerColor;
   name: string;
-  /** Phase 1 is pass-and-play on one device: every seat is human. CPU seats arrive with the Phase 2 engine. */
-  kind: 'human';
+  /** Phase 3: seats may be human (pass-and-play) or AI opponents. */
+  kind: SeatKind;
+  aiDifficulty?: AIDifficulty;
+  /** Phase 3: character id (data/characters.ts) seated for this player. */
+  characterId?: string;
 }
+
+/** Cumulative local match statistics shown on the profile (Phase 3). */
+export interface MatchStats {
+  matches: number;
+  wins: number;
+  points: number;
+}
+
+export const DEFAULT_STATS: MatchStats = { matches: 0, wins: 0, points: 0 };
 
 export interface LocalMatchConfig {
   playerCount: 2 | 3 | 4;

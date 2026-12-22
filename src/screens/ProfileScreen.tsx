@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import { WILAYAS } from '../data/wilayas';
-import { PLAYER_COLOR_ORDER, type Lang, type PlayerColor, type PlayerProfile, type ScreenId } from '../lib/types';
+import { DEFAULT_STATS, PLAYER_COLOR_ORDER, type Lang, type MatchStats, type PlayerColor, type PlayerProfile, type ScreenId } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
 import { getEnvironment } from '../data/environments';
 import { CharacterArt } from '../components/CharacterArt';
@@ -28,6 +28,7 @@ export function ProfileScreen({
   t,
   lang = 'ar',
   character = getCharacterById('fares-alger'),
+  stats = DEFAULT_STATS,
   profile,
   onSave,
   onNavigate,
@@ -35,6 +36,7 @@ export function ProfileScreen({
   t: Translations;
   lang?: Lang;
   character?: GameCharacter;
+  stats?: MatchStats;
   profile: PlayerProfile;
   onSave: (p: PlayerProfile) => void;
   onNavigate: (s: ScreenId) => void;
@@ -51,10 +53,10 @@ export function ProfileScreen({
     window.setTimeout(() => setSavedFlash(false), 2600);
   };
 
-  const stats = [
-    { label: t.statMatches, value: 0, icon: 'play' as const },
-    { label: t.statWins, value: 0, icon: 'trophy' as const },
-    { label: t.statPoints, value: 0, icon: 'star' as const },
+  const statRows = [
+    { label: t.statMatches, value: stats.matches, icon: 'play' as const },
+    { label: t.statWins, value: stats.wins, icon: 'trophy' as const },
+    { label: t.statPoints, value: stats.points, icon: 'star' as const },
   ];
 
   return (
@@ -171,7 +173,7 @@ export function ProfileScreen({
             {t.statsTitle}
           </h2>
           <div className="grid grid-cols-3 gap-3 text-center">
-            {stats.map((s) => (
+            {statRows.map((s) => (
               <div key={s.label} className="rounded-2xl border border-cream-100/10 bg-night-900/70 px-2 py-4">
                 <Icon name={s.icon} className="mx-auto h-5 w-5 text-gold-400" />
                 <p className="mt-1.5 text-2xl font-black text-cream-50">
@@ -181,7 +183,9 @@ export function ProfileScreen({
               </div>
             ))}
           </div>
-          <p className="mt-4 text-sm leading-relaxed text-cream-200/70">{t.statsEmptyNote}</p>
+          {stats.matches === 0 ? (
+            <p className="mt-4 text-sm leading-relaxed text-cream-200/70">{t.statsEmptyNote}</p>
+          ) : null}
 
           {/* Phase 2: selected character presented on the profile */}
           <div className="mt-5 flex items-center gap-3 border-t border-cream-100/10 pt-5">
