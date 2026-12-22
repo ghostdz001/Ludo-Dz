@@ -115,14 +115,14 @@ export function Layout({
                 <span className="dz-ltr block text-[10px] font-bold tracking-[0.25em] text-gold-400">{t.brandSub}</span>
               </span>
             </button>
-            <p className="px-1 text-[11px] leading-relaxed text-cream-200/50">{t.footerNote}</p>
+            <p className="px-1 text-xs leading-relaxed text-cream-200/50">{t.footerNote}</p>
           </div>
         </aside>
 
         {/* ---------- Main column ---------- */}
         <div className="min-w-0 flex-1">
           {/* Mobile top bar */}
-          <header className="dz-bar sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cream-100/10 px-4 py-3 backdrop-blur md:hidden">
+          <header className="dz-bar sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur md:hidden">
             <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
               <BrandWordmark t={t} compact />
             </button>
@@ -172,14 +172,14 @@ export function Layout({
                 onClick={() => go(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-bold transition',
+                  'flex flex-col items-center gap-1 px-1 py-2.5 text-xs font-bold transition',
                   active ? 'text-[var(--theme-accent)]' : 'text-cream-200/70 hover:text-cream-50',
                 )}
               >
                 <span className={cn('grid h-9 w-12 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
                   <Icon name={item.icon} className="h-5 w-5" />
                 </span>
-                {item.label}
+                <span className="max-w-full truncate">{item.label}</span>
               </button>
             );
           })}

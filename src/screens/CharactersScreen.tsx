@@ -28,7 +28,7 @@ function RarityBadge({ rarity, t }: { rarity: Rarity; t: Translations }) {
   const c = RARITY_COLOR[rarity];
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black"
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-black"
       style={{ color: c, borderColor: c + '66', backgroundColor: c + '1F' }}
     >
       <Icon name="star" className="h-3 w-3" />
@@ -158,7 +158,7 @@ export function CharactersScreen({
                 <span className="relative block overflow-hidden rounded-2xl">
                   <CharacterArt character={char} className={cn('transition duration-500 group-hover:scale-[1.04]', !unlocked && 'saturate-[0.45]')} />
                   {selected ? (
-                    <span className="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-[var(--theme-accent)] px-2.5 py-1 text-[11px] font-black text-[var(--theme-accent-ink)] shadow">
+                    <span className="absolute start-2 top-2 inline-flex items-center gap-1 rounded-full bg-[var(--theme-accent)] px-2.5 py-1 text-xs font-black text-[var(--theme-accent-ink)] shadow">
                       <Icon name="check" className="h-3 w-3" />
                       {t.selectedBadge}
                     </span>
@@ -189,7 +189,7 @@ export function CharactersScreen({
 
       {/* ------- Detail dialog ------- */}
       {detail && detailEnv ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={detail.name[lang]}>
+        <div className="dz-safe-bottom fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={detail.name[lang]}>
           <button
             type="button"
             aria-label={t.closeLabel}

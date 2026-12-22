@@ -22,7 +22,7 @@ function initials(name: string): string {
 }
 
 const inputCls =
-  'w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3 font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-gold-400';
+  'w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3 text-base font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-gold-400';
 
 export function ProfileScreen({
   t,
@@ -95,6 +95,7 @@ export function ProfileScreen({
                 value={draft.name}
                 maxLength={32}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
                 placeholder={t.profileNamePlaceholder}
                 className={inputCls}
               />
@@ -193,7 +194,7 @@ export function ProfileScreen({
               <CharacterArt character={character} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-black tracking-wide text-[var(--theme-accent)]">{t.currentCharacterTitle}</p>
+              <p className="text-xs font-black tracking-wide text-[var(--theme-accent)]">{t.currentCharacterTitle}</p>
               <p className="truncate font-black text-cream-50">{character.name[lang]}</p>
               <p className="truncate text-[13px] font-semibold text-cream-200/65">
                 {getEnvironment(character.envId).name[lang]}

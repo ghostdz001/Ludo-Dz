@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { Lang, PlayerColor } from '../lib/types';
 import { getCharacterById } from '../data/characters';
@@ -95,8 +95,15 @@ export function GameScreen({
     game.restart();
   };
 
+  /* Lock page scroll during an active match; the sidebar scrolls internally. */
+  useEffect(() => {
+    if (result) return;
+    document.body.classList.add('ludo-locked');
+    return () => document.body.classList.remove('ludo-locked');
+  }, [result]);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className={result ? 'mx-auto max-w-6xl space-y-5' : 'ludo-game-root ludo-game-frame mx-auto flex w-full max-w-6xl flex-col gap-3'}>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -137,15 +144,15 @@ export function GameScreen({
           <div className="mt-6 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{formatDuration(result.durationMs)}</span></p>
-              <p className="text-[11px] font-bold text-cream-200/60">{t.durationLabel}</p>
+              <p className="text-xs font-bold text-cream-200/60">{t.durationLabel}</p>
             </div>
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{result.pointsForFirstHuman}</span></p>
-              <p className="text-[11px] font-bold text-cream-200/60">{t.matchResultPoints}</p>
+              <p className="text-xs font-bold text-cream-200/60">{t.matchResultPoints}</p>
             </div>
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{result.players.reduce((a, p) => a + p.rolls, 0)}</span></p>
-              <p className="text-[11px] font-bold text-cream-200/60">{t.rollsLabel}</p>
+              <p className="text-xs font-bold text-cream-200/60">{t.rollsLabel}</p>
             </div>
           </div>
 
@@ -189,8 +196,9 @@ export function GameScreen({
         </Panel>
       ) : (
         /* ---------------- Board + sidebar ---------------- */
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-          <Panel className="p-3 sm:p-5">
+        <div className="ludo-game-grid">
+          <Panel className="ludo-board-cell p-3 sm:p-5">
+            <div className="ludo-board-fit">
             <LudoBoard
               state={state}
               selectedTokenIndex={game.selectedToken}
@@ -211,9 +219,10 @@ export function GameScreen({
                 {t.legendMove}
               </span>
             </div>
+            </div>
           </Panel>
 
-          <div className="space-y-4">
+          <div className="ludo-sidebar-scroll space-y-4">
             <Panel className="p-5">
               <p className="font-black text-cream-50">{statusText}</p>
               {game.messageKey ? (
@@ -294,7 +303,7 @@ export function GameScreen({
                         <span className="block truncate text-xs font-semibold text-cream-200/60">
                           {pc.name[lang]} · {p.kind === 'ai' ? `${t.aiLabel} (${difficultyLabel(t, p.aiDifficulty)})` : t.humanLabel}
                         </span>
-                        <span className="mt-0.5 block text-[11px] font-bold text-cream-200/55">
+                        <span className="mt-0.5 block text-xs font-bold text-cream-200/55">
                           {t.finishedTokensLabel} <span className="dz-ltr">{finishedCount(p)}/4</span> · {t.capturesLabel}{' '}
                           <span className="dz-ltr">{p.captures}</span> · {t.tokensInBaseLabel}{' '}
                           <span className="dz-ltr">{inBase}</span>
@@ -312,7 +321,7 @@ export function GameScreen({
 
       {/* ---------------- Pause menu ---------------- */}
       {paused && !result ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t.gamePaused}>
+        <div className="dz-safe-bottom fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t.gamePaused}>
           <button type="button" aria-label={t.resumeGame} onClick={() => setPaused(false)} className="absolute inset-0 bg-night-950/75 backdrop-blur-sm" />
           <Panel className="dz-pop-in relative w-full max-w-md p-6">
             <h2 className="text-xl font-black text-cream-50">{t.gamePaused}</h2>

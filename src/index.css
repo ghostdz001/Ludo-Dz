@@ -7,7 +7,7 @@
    ============================================================ */
 
 @theme {
-  --font-sans: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-sans: "Cairo Variable", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
 
   /* Night greens (backgrounds) */
   --color-night-950: #04150e;
@@ -212,3 +212,66 @@ body {
 
 /* Numeric/Latin runs inside Arabic text (player names, DZ badge) stay LTR-ish */
 .dz-ltr { direction: ltr; unicode-bidi: isolate; }
+
+/* ============================================================
+   Phase 3.5A — mobile responsiveness, safe areas, PWA shell
+   ============================================================ */
+body { overflow-x: clip; }
+body.ludo-locked {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.dz-safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+.dz-safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* Game screen becomes a fixed-height frame during a match: page scroll
+   is locked, the sidebar scrolls internally (see GameScreen). */
+.ludo-game-root { touch-action: manipulation; overscroll-behavior: none; }
+.ludo-game-frame {
+  height: calc(100dvh - 15.9rem);
+  min-height: 340px;
+}
+@media (min-width: 768px) {
+  .ludo-game-frame { height: calc(100dvh - 6.5rem); }
+}
+.ludo-game-grid {
+  display: grid;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+}
+@media (orientation: landscape) {
+  .ludo-game-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 330px; }
+}
+.ludo-board-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+}
+/* Board width is viewport-aware: capped by BOTH width and height so the
+   board (and dice row below it in the sidebar) stays fully visible.
+   Mirrors boardCssWidth() in src/lib/responsive.ts. */
+.ludo-board-fit { width: min(100%, calc(100dvh - 250px)); }
+@media (orientation: landscape) and (max-height: 640px) {
+  .ludo-board-fit { width: min(100%, calc(100dvh - 150px)); }
+}
+@media (min-width: 1024px) {
+  .ludo-board-fit { width: min(100%, calc(100dvh - 170px)); }
+}
+.ludo-sidebar-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding-inline-end: 2px;
+}

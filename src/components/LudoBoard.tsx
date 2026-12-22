@@ -14,6 +14,7 @@ import {
 import { PLAYER_HEX } from '../game/constants';
 import { legalMoves } from '../game/engine';
 import type { GameState } from '../game/types';
+import { BOARD_HIT_RADIUS_UNITS } from '../lib/responsive';
 import { cn } from '../lib/cn';
 
 const CELL = 40;
@@ -126,7 +127,7 @@ export function LudoBoard({
   return (
     <svg
       viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className={cn('h-auto w-full select-none', className)}
+      className={cn('h-auto w-full select-none [touch-action:manipulation]', className)}
       role="img"
       aria-label="Ludo board"
     >
@@ -263,6 +264,7 @@ export function LudoBoard({
             >
               {entry.tokenIndex + 1}
             </text>
+            {isMovable ? <circle r={BOARD_HIT_RADIUS_UNITS} fill="transparent" /> : null}
           </g>
         );
       })}
@@ -283,7 +285,7 @@ export function LudoBoard({
             }
           }}
         >
-          <circle cx={d.cx} cy={d.cy} r={21} fill="transparent" />
+          <circle cx={d.cx} cy={d.cy} r={BOARD_HIT_RADIUS_UNITS} fill="transparent" />
         </g>
       ))}
     </svg>
