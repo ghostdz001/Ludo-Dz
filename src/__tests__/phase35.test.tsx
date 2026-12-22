@@ -26,13 +26,13 @@ describe('Phase 3.5A responsive board sizing', () => {
     const w = boardCssWidth(320, 568, 'portrait');
     expect(w).toBeLessThanOrEqual(320 - 32);
     expect(w).toBeGreaterThan(180);
-    // Phase 3.5A.1 fit (mirrors the CSS constants): app navigation is
+    // Phase 3.5A.2 fit (mirrors the CSS constants): app navigation is
     // hidden during a match, so the frame is 568-48=520px tall. After
     // the pause-only in-game header (52px incl. gap), the board panel
-    // (board + identity rows 72 + padding 24) plus the grid gap (16)
-    // must leave the sidebar a scrollable slice (>= 64px) for the dice.
-    expect(w).toBeLessThanOrEqual(246);
-    expect(520 - 52 - (w + 72 + 24) - 16).toBeGreaterThanOrEqual(64);
+    // (board + identity rows 72 + dice dock 86 + padding 24) plus the
+    // grid gap (16) must leave the sidebar (status only) >= 64px.
+    expect(w).toBeLessThanOrEqual(204);
+    expect(520 - 52 - (w + 72 + 86 + 24) - 16).toBeGreaterThanOrEqual(64);
   });
 
   it('390x844 / 430x932 phones and 1024x768 tablet stay within viewport', () => {

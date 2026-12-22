@@ -253,15 +253,15 @@ body.ludo-locked {
 }
 @media (orientation: landscape) {
   .ludo-game-grid {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 260px;
     grid-template-rows: minmax(0, 1fr);
   }
 }
 @media (orientation: landscape) and (max-height: 640px) {
-  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 280px; }
+  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 240px; }
 }
 @media (min-width: 1024px) {
-  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 330px; }
+  .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 280px; }
 }
 .ludo-board-cell {
   display: flex;
@@ -278,7 +278,10 @@ body.ludo-locked {
    slice. Mirrors BOARD_CHROME_PX in src/lib/responsive.ts (taller
    landscape uses the desktop 282px value; phone landscape relies on
    the frame's 340px min-height on very short viewports). */
-.ludo-board-fit { width: min(100%, calc(100vh - 322px)); width: min(100%, calc(100dvh - 322px)); }
+.ludo-board-fit { width: min(100%, calc(100vh - 472px)); width: min(100%, calc(100dvh - 472px)); }
+@media (orientation: portrait) and (max-height: 700px) {
+  .ludo-board-fit { width: min(100%, calc(100vh - 364px)); width: min(100%, calc(100dvh - 364px)); }
+}
 @media (orientation: landscape) {
   .ludo-board-fit { width: min(100%, calc(100vh - 282px)); width: min(100%, calc(100dvh - 282px)); }
 }
@@ -375,4 +378,27 @@ body.ludo-locked {
 }
 @media (prefers-reduced-motion: reduce) {
   .ludo-theme-backdrop { animation: none; }
+}
+
+/* Phase 3.5A.2 — dice docked into the board composition, slim sidebar */
+.ludo-board-main { margin-inline: auto; }
+.ludo-board-dice-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  align-self: center;
+}
+.ludo-dice-dock-text { text-align: start; min-width: 0; }
+@media (orientation: landscape) {
+  .ludo-board-stage { flex-direction: row; align-items: center; justify-content: center; }
+  .ludo-board-main { margin-inline: 0; flex: none; }
+  .ludo-board-dice-dock { flex-direction: column; flex: none; width: 124px; gap: 8px; }
+  .ludo-dice-dock-text { text-align: center; }
+}
+@media (max-height: 640px) {
+  .ludo-dice { width: 80px !important; height: 80px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ludo-dice-face { animation: none !important; }
 }

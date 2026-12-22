@@ -11,7 +11,7 @@ import { CharacterArt } from '../components/CharacterArt';
 import { Dice } from '../components/Dice';
 import { Icon } from '../components/Icon';
 import { LudoBoard } from '../components/LudoBoard';
-import { GhostButton, GoldButton, Panel, PrimaryButton, Toggle, TokenDot } from '../components/ui';
+import { GhostButton, GoldButton, Panel, PrimaryButton, Toggle } from '../components/ui';
 import { cn } from '../lib/cn';
 
 function formatDuration(ms: number): string {
@@ -218,9 +218,7 @@ export function GameScreen({
         ? t.yourTurn
         : noMoves
           ? t.msgNoMoves
-          : game.selectedToken === null
-            ? t.selectTokenFirst
-            : t.waitingForMove;
+          : t.tapTokenToMove;
 
   const doRestart = () => {
     setConfirmRestart(false);
@@ -345,8 +343,8 @@ export function GameScreen({
         /* ---------------- Board + sidebar ---------------- */
         <div className="ludo-game-grid relative z-10">
           <Panel className="ludo-board-cell p-3 sm:p-5">
-            <div className="ludo-board-fit">
             <div className="ludo-board-stage">
+            <div className="ludo-board-fit ludo-board-main">
             <div className="ludo-board-idrow" dir="ltr">
               {renderIdentityChip(identitySlots[0])}
               {renderIdentityChip(identitySlots[1])}
@@ -357,9 +355,7 @@ export function GameScreen({
               animToken={game.animToken}
               captureFlashTrackIndex={game.captureFlash}
               tokenLabel={t.tokenLabel}
-              moveLabel={t.moveTokenLabel}
-              onTokenClick={game.clickToken}
-              onDestinationClick={game.clickDestination}
+              onTokenClick={(_color, tokenIndex) => void game.moveDirectly(tokenIndex)}
             />
             <div className="ludo-board-legend mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
               <span className="inline-flex items-center gap-1.5">
@@ -376,6 +372,35 @@ export function GameScreen({
               {renderIdentityChip(identitySlots[3])}
             </div>
             </div>
+            <div className="ludo-board-dice-dock" data-dice-dock>
+              <div
+                className="shrink-0"
+                style={
+                  {
+                    '--theme-dice-bg': activeTheme.diceBg,
+                    '--theme-dice-dot': activeTheme.diceDot,
+                  } as CSSProperties
+                }
+              >
+                <Dice
+                  value={game.displayDice}
+                  rolling={game.rolling}
+                  disabled={!game.canRoll}
+                  label={t.diceLabel}
+                  hint={t.diceDragHint}
+                  onClick={game.canRoll ? game.roll : undefined}
+                />
+              </div>
+              <div className="ludo-dice-dock-text">
+                <p className="text-sm font-extrabold text-cream-50">
+                  {t.diceLabel}:{' '}
+                  <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
+                </p>
+                <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/60">
+                  {t.diceDragHint}
+                </p>
+              </div>
+            </div>
             </div>
           </Panel>
 
@@ -386,61 +411,6 @@ export function GameScreen({
                 <p className="mt-2 rounded-xl bg-gold-400/12 px-3 py-2 text-sm font-extrabold text-gold-400" role="status">
                   {t[game.messageKey]}
                 </p>
-              ) : null}
-              <div className="mt-4 flex items-center gap-4">
-                <div
-                  className="shrink-0"
-                  style={
-                    {
-                      '--theme-dice-bg': activeTheme.diceBg,
-                      '--theme-dice-dot': activeTheme.diceDot,
-                    } as CSSProperties
-                  }
-                >
-                  <Dice
-                    value={game.displayDice}
-                    rolling={game.rolling}
-                    disabled={!game.canRoll}
-                    label={t.diceLabel}
-                    hint={t.diceDragHint}
-                    onClick={game.canRoll ? game.roll : undefined}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-extrabold text-cream-50">
-                    {t.diceLabel}:{' '}
-                    <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
-                  </p>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/60">
-                    {t.diceDragHint}
-                  </p>
-                </div>
-              </div>
-
-              {game.isHumanTurn && state.phase === 'move' && game.movableIndices.length > 0 ? (
-                <div className="mt-4 border-t border-cream-100/10 pt-4">
-                  <p className="mb-2.5 text-sm font-extrabold text-cream-100">{t.waitingForMove}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {game.movableIndices.map((idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => game.moveDirectly(idx)}
-                        aria-pressed={game.selectedToken === idx}
-                        className={cn(
-                          'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-extrabold transition active:scale-95',
-                          game.selectedToken === idx
-                            ? 'border-gold-400 bg-gold-400/20 text-gold-400'
-                            : 'border-cream-100/20 bg-cream-100/5 text-cream-100 hover:bg-cream-100/12',
-                        )}
-                      >
-                        <TokenDot color={current.color} className="h-4 w-4" />
-                        {t.tokenLabel} <span className="dz-ltr">{idx + 1}</span>
-                        <Icon name="play" className="h-3.5 w-3.5" filled />
-                      </button>
-                    ))}
-                  </div>
-                </div>
               ) : null}
             </Panel>
           </div>

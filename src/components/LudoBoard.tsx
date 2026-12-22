@@ -85,9 +85,7 @@ export function LudoBoard({
   animToken,
   captureFlashTrackIndex,
   tokenLabel,
-  moveLabel,
   onTokenClick,
-  onDestinationClick,
   className,
 }: {
   state: GameState;
@@ -95,9 +93,7 @@ export function LudoBoard({
   animToken: AnimToken | null;
   captureFlashTrackIndex: number | null;
   tokenLabel: string;
-  moveLabel: string;
   onTokenClick: (color: PlayerColor, tokenIndex: number) => void;
-  onDestinationClick: (tokenIndex: number) => void;
   className?: string;
 }) {
   const current = state.players[state.currentPlayerIndex];
@@ -305,25 +301,6 @@ export function LudoBoard({
         );
       })}
 
-      {/* Destination click targets (above tokens) */}
-      {destinations.map((d) => (
-        <g
-          key={`dest-${d.cx}-${d.cy}`}
-          role="button"
-          tabIndex={0}
-          aria-label={`${moveLabel} ${tokenLabel} ${d.tokenIndex + 1}`}
-          style={{ cursor: 'pointer' }}
-          onClick={() => onDestinationClick(d.tokenIndex)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onDestinationClick(d.tokenIndex);
-            }
-          }}
-        >
-          <circle cx={d.cx} cy={d.cy} r={BOARD_HIT_RADIUS_UNITS} fill="transparent" />
-        </g>
-      ))}
     </svg>
   );
 }
