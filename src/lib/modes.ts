@@ -15,8 +15,8 @@ export interface GameMode {
 
 /**
  * Single source of truth for game modes, used by Home and Modes screens.
- * Phase 1 ships local setup only — CPU and online are disabled placeholders
- * with truthful labels (never fake functionality).
+ * Phase 1 shipped local setup only. Phase 3 makes CPU seats real (configure
+ * them in the setup screen); online remains a disabled coming-soon mode.
  */
 export function getModes(t: Translations): GameMode[] {
   return [
@@ -34,8 +34,9 @@ export function getModes(t: Translations): GameMode[] {
       icon: 'cpu',
       title: t.modeCpuTitle,
       desc: t.modeCpuDesc,
-      available: false,
-      badge: t.comingSoon,
+      available: true,
+      badge: t.modeLocalBadge,
+      target: 'setup',
     },
     {
       id: 'online',

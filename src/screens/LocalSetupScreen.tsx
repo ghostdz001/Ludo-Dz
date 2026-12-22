@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import {
-  PLAYER_COLOR_ORDER,
+  type AIDifficulty,
   type Lang,
   type LocalMatchConfig,
+  type LocalPlayerConfig,
   type PlayerColor,
   type ScreenId,
+  type SeatKind,
 } from '../lib/types';
-import { getCharacterById, type GameCharacter } from '../data/characters';
+import { CHARACTERS, getCharacterById, isValidCharacterId } from '../data/characters';
+import { SETUP_COLORS } from '../game/constants';
 import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
 import { BoardPreview } from '../components/BoardPreview';
-import { Badge, GhostButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
+import { Badge, GhostButton, GoldButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
 import { cn } from '../lib/cn';
 
 const COUNTS = [2, 3, 4] as const;
+const DIFFICULTIES: AIDifficulty[] = ['easy', 'medium', 'hard'];
 const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
   green: 'colorGreen',
   red: 'colorRed',
@@ -22,25 +26,62 @@ const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
   yellow: 'colorYellow',
 };
 
+const selectCls =
+  'w-full appearance-none rounded-xl border border-cream-100/15 bg-night-950/70 px-3 py-2.5 text-sm font-bold text-cream-50 focus:border-[var(--theme-accent)] disabled:opacity-50';
+
 export function LocalSetupScreen({
   t,
   lang = 'ar',
   hostCharacter = getCharacterById('fares-alger'),
+  unlockedIds = [],
+  selectedCharacterId = 'fares-alger',
   config,
   onConfigChange,
+  onStartMatch,
   onNavigate,
 }: {
   t: Translations;
   lang?: Lang;
-  hostCharacter?: GameCharacter;
+  hostCharacter?: GameCharacterLike;
+  unlockedIds?: string[];
+  selectedCharacterId?: string;
   config: LocalMatchConfig;
   onConfigChange: (c: LocalMatchConfig) => void;
+  onStartMatch: (players: LocalPlayerConfig[]) => void;
   onNavigate: (s: ScreenId) => void;
 }) {
   const [savedFlash, setSavedFlash] = useState(false);
   const timer = useRef<number | undefined>(undefined);
-
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  /**
+   * Effective seats: colours follow SETUP_COLORS (2P = opposite corners);
+   * each seat's character must be unlocked — otherwise the device hero
+   * (seat 1) or the first unused unlocked hero is assigned.
+   */
+  const players = useMemo<LocalPlayerConfig[]>(() => {
+    const pool = unlockedIds.length > 0 ? unlockedIds : [selectedCharacterId];
+    const used = new Set<string>();
+    return config.players.map((p, i) => {
+      const color = SETUP_COLORS[config.playerCount][i] ?? p.color;
+      let characterId = p.characterId && isValidCharacterId(p.characterId) && pool.includes(p.characterId)
+        ? p.characterId
+        : i === 0 && pool.includes(selectedCharacterId)
+          ? selectedCharacterId
+          : pool.find((id) => !used.has(id)) ?? pool[0] ?? 'fares-alger';
+      used.add(characterId);
+      return {
+        id: `p-${color}`,
+        color,
+        name: p.name,
+        kind: p.kind === 'ai' ? 'ai' : 'human',
+        aiDifficulty: p.aiDifficulty ?? 'medium',
+        characterId,
+      };
+    });
+  }, [config, unlockedIds, selectedCharacterId]);
+
+  const effectiveConfig: LocalMatchConfig = { playerCount: config.playerCount, players };
 
   const flashSaved = () => {
     setSavedFlash(true);
@@ -49,25 +90,39 @@ export function LocalSetupScreen({
   };
 
   const setCount = (count: (typeof COUNTS)[number]) => {
-    const byColor = new Map(config.players.map((p) => [p.color, p]));
-    const players = PLAYER_COLOR_ORDER.slice(0, count).map((color, i) => {
-      const existing = byColor.get(color);
+    const colors = SETUP_COLORS[count];
+    const nextPlayers = colors.map((color, i) => {
+      const prev = players[i];
       return {
         id: `p-${color}`,
         color,
-        name: existing?.name?.trim() ? existing.name : `${t.playerNamePlaceholder} ${i + 1}`,
-        kind: 'human' as const,
+        name: prev?.name?.trim() ? prev.name : `${t.playerNamePlaceholder} ${i + 1}`,
+        kind: prev?.kind ?? 'human',
+        aiDifficulty: prev?.aiDifficulty ?? 'medium',
+        characterId: prev?.characterId,
       };
     });
-    onConfigChange({ playerCount: count, players });
+    onConfigChange({ playerCount: count, players: nextPlayers });
   };
 
-  const setName = (color: PlayerColor, name: string) => {
+  const patchSeat = (index: number, patch: Partial<LocalPlayerConfig>) => {
     onConfigChange({
-      ...config,
-      players: config.players.map((p) => (p.color === color ? { ...p, name } : p)),
+      playerCount: config.playerCount,
+      players: players.map((p, i) => (i === index ? { ...p, ...patch } : p)),
     });
   };
+
+  const start = () => {
+    onStartMatch(
+      players.map((p, i) => ({
+        ...p,
+        name: p.name.trim() || `${t.playerNamePlaceholder} ${i + 1}`,
+      })),
+    );
+  };
+
+  const difficultyLabel = (d: AIDifficulty) =>
+    d === 'easy' ? t.difficultyEasy : d === 'hard' ? t.difficultyHard : t.difficultyMedium;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -94,7 +149,7 @@ export function LocalSetupScreen({
                   className={cn(
                     'rounded-xl py-3 text-lg font-black transition',
                     config.playerCount === count
-                      ? 'bg-gradient-to-b from-gold-400 to-gold-600 text-night-900 shadow-dz-pop'
+                      ? 'dz-btn-accent shadow-dz-pop'
                       : 'text-cream-200/75 hover:bg-cream-100/10 hover:text-cream-50',
                   )}
                 >
@@ -104,40 +159,112 @@ export function LocalSetupScreen({
             </div>
 
             <h2 className="mb-4 mt-7 text-base font-black text-cream-50">{t.setupNamesLabel}</h2>
-            <ul className="space-y-3">
-              {config.players.map((player, i) => (
-                <li
-                  key={player.id}
-                  className="flex flex-wrap items-center gap-3 rounded-2xl border border-cream-100/10 bg-night-900/60 px-4 py-3.5"
-                >
-                  <TokenDot color={player.color} className="h-7 w-7 shrink-0" />
-                  <div className="min-w-40 flex-1">
-                    <label htmlFor={`player-${player.color}`} className="sr-only">
-                      {t.playerNamePlaceholder} {i + 1} — {t[COLOR_LABEL[player.color]]}
-                    </label>
-                    <input
-                      id={`player-${player.color}`}
-                      type="text"
-                      value={player.name}
-                      maxLength={24}
-                      onChange={(e) => setName(player.color, e.target.value)}
-                      placeholder={t.playerNamePlaceholder}
-                      className="w-full rounded-xl border border-cream-100/15 bg-night-950/70 px-3.5 py-2.5 font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-gold-400"
-                    />
-                  </div>
-                  <span className="text-sm font-extrabold" style={{ color: colorHex(player.color) }}>
-                    {t[COLOR_LABEL[player.color]]}
-                  </span>
-                  <Badge tone="muted">
-                    <Icon name="users" className="h-3.5 w-3.5" />
-                    {t.setupHuman}
-                  </Badge>
-                </li>
-              ))}
+            <ul className="space-y-4">
+              {players.map((player, i) => {
+                const hero = getCharacterById(player.characterId ?? 'fares-alger');
+                return (
+                  <li key={player.id} className="rounded-2xl border border-cream-100/10 bg-night-900/60 px-4 py-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2" style={{ borderColor: colorHex(player.color) }}>
+                        <CharacterArt character={hero} />
+                      </span>
+                      <TokenDot color={player.color} className="h-7 w-7 shrink-0" />
+                      <div className="min-w-40 flex-1">
+                        <label htmlFor={`player-${player.color}`} className="sr-only">
+                          {t.playerNamePlaceholder} {i + 1} — {t[COLOR_LABEL[player.color]]}
+                        </label>
+                        <input
+                          id={`player-${player.color}`}
+                          type="text"
+                          value={player.name}
+                          maxLength={24}
+                          onChange={(e) => patchSeat(i, { name: e.target.value })}
+                          placeholder={t.playerNamePlaceholder}
+                          className="w-full rounded-xl border border-cream-100/15 bg-night-950/70 px-3.5 py-2.5 font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-[var(--theme-accent)]"
+                        />
+                      </div>
+                      <span className="text-sm font-extrabold" style={{ color: colorHex(player.color) }}>
+                        {t[COLOR_LABEL[player.color]]}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="mb-1.5 text-[11px] font-black tracking-wide text-cream-200/60">{t.setupKindLabel}</p>
+                        <div className="grid grid-cols-2 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.setupKindLabel}>
+                          {(['human', 'ai'] as SeatKind[]).map((kind) => (
+                            <button
+                              key={kind}
+                              type="button"
+                              role="radio"
+                              aria-checked={player.kind === kind}
+                              onClick={() => patchSeat(i, { kind })}
+                              className={cn(
+                                'inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[13px] font-extrabold transition',
+                                player.kind === kind
+                                  ? 'dz-btn-primary text-white'
+                                  : 'text-cream-200/70 hover:bg-cream-100/10 hover:text-cream-50',
+                              )}
+                            >
+                              <Icon name={kind === 'ai' ? 'cpu' : 'user'} className="h-4 w-4" />
+                              {kind === 'ai' ? t.aiLabel : t.humanLabel}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor={`hero-${player.color}`} className="mb-1.5 block text-[11px] font-black tracking-wide text-cream-200/60">
+                          {t.seatCharacterLabel}
+                        </label>
+                        <select
+                          id={`hero-${player.color}`}
+                          value={player.characterId ?? hero.id}
+                          onChange={(e) => patchSeat(i, { characterId: e.target.value })}
+                          className={selectCls}
+                        >
+                          {CHARACTERS.map((c) => {
+                            const locked = !unlockedIds.includes(c.id);
+                            return (
+                              <option key={c.id} value={c.id} disabled={locked} className="bg-night-900 text-cream-50">
+                                {c.name[lang]}{locked ? ` — ${t.lockedBadge}` : ''}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </div>
+
+                    {player.kind === 'ai' ? (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[11px] font-black tracking-wide text-cream-200/60">{t.aiDifficultyLabel}</p>
+                        <div className="grid grid-cols-3 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.aiDifficultyLabel}>
+                          {DIFFICULTIES.map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              role="radio"
+                              aria-checked={(player.aiDifficulty ?? 'medium') === d}
+                              onClick={() => patchSeat(i, { aiDifficulty: d })}
+                              className={cn(
+                                'rounded-lg px-2 py-2 text-[13px] font-extrabold transition',
+                                (player.aiDifficulty ?? 'medium') === d
+                                  ? 'dz-btn-accent'
+                                  : 'text-cream-200/70 hover:bg-cream-100/10 hover:text-cream-50',
+                              )}
+                            >
+                              {difficultyLabel(d)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
 
             <p className="mt-5 flex items-start gap-2 text-sm leading-relaxed text-cream-200/70">
-              <Icon name="sparkles" className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
+              <Icon name="sparkles" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent)]" />
               {t.setupNote}
             </p>
           </Panel>
@@ -145,7 +272,7 @@ export function LocalSetupScreen({
           <div className="flex flex-wrap items-center gap-3">
             <GhostButton
               onClick={() => {
-                onConfigChange(config); // persist current state
+                onConfigChange(effectiveConfig);
                 flashSaved();
               }}
             >
@@ -160,25 +287,17 @@ export function LocalSetupScreen({
             ) : null}
           </div>
 
-          {/* Honest Phase-2 gate: the match engine does not exist yet */}
-          <Panel className="border-dashed border-gold-400/40 p-6">
+          <Panel className="border-[var(--theme-line)] p-6">
             <div className="flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                title={t.setupStartNote}
-                className="inline-flex cursor-not-allowed items-center gap-2 rounded-2xl bg-night-800 px-6 py-3.5 font-black text-cream-200/50"
-              >
-                <Icon name="lock" className="h-5 w-5" />
-                {t.setupStartSoon}
-              </button>
-              <p className="min-w-52 flex-1 text-sm leading-relaxed text-cream-200/75">{t.setupStartNote}</p>
+              <GoldButton onClick={start} className="px-7">
+                <Icon name="play" className="h-5 w-5" filled />
+                {t.startMatch}
+              </GoldButton>
+              <p className="min-w-52 flex-1 text-sm leading-relaxed text-cream-200/75">{t.startMatchNote}</p>
             </div>
           </Panel>
         </div>
 
-        {/* Summary + board */}
         <div className="space-y-5">
           <Panel className="p-5">
             <h2 className="mb-3 text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>
@@ -187,14 +306,14 @@ export function LocalSetupScreen({
           <Panel className="p-5">
             <h2 className="mb-3 text-sm font-black text-cream-100">{t.setupNamesLabel}</h2>
             <ul className="space-y-2.5">
-              {config.players.map((p) => (
+              {players.map((p) => (
                 <li key={p.id} className="flex items-center gap-2.5 text-sm font-bold text-cream-200">
                   <TokenDot color={p.color} />
                   <span className="truncate">{p.name.trim() || t.playerNamePlaceholder}</span>
+                  <Badge tone="muted">{p.kind === 'ai' ? t.aiLabel : t.humanLabel}</Badge>
                 </li>
               ))}
             </ul>
-            {/* Phase 2: device host hero */}
             <div className="mt-4 flex items-center gap-3 border-t border-cream-100/10 pt-4">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[var(--theme-line)]">
                 <CharacterArt character={hostCharacter} />
@@ -210,3 +329,5 @@ export function LocalSetupScreen({
     </div>
   );
 }
+
+type GameCharacterLike = ReturnType<typeof getCharacterById>;

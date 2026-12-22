@@ -7,6 +7,8 @@ import { HowToPlayScreen } from './screens/HowToPlayScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { CharactersScreen } from './screens/CharactersScreen';
+import { GameScreen } from './screens/GameScreen';
+import type { GameState, MatchResult, PlayerConfigInput } from './game/types';
 import { TRANSLATIONS } from './i18n/translations';
 import {
   CHARACTERS,
@@ -18,27 +20,34 @@ import {
   clearAllLocalData,
   loadLocalConfig,
   loadProfile,
+  loadSavedGame,
   loadSelection,
   loadSettings,
+  loadStats,
   saveLocalConfig,
   saveProfile,
+  saveSavedGame,
   saveSelection,
   saveSettings,
+  saveStats,
 } from './lib/storage';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SELECTION,
   DEFAULT_SETTINGS,
+  DEFAULT_STATS,
   defaultLocalConfig,
   type AppSettings,
   type LocalMatchConfig,
+  type LocalPlayerConfig,
+  type MatchStats,
   type PlayerProfile,
   type ScreenId,
   type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game'];
 
 function screenFromHash(): ScreenId {
   const raw = window.location.hash.replace(/^#\/?/, '') as ScreenId;
@@ -56,6 +65,11 @@ export default function App() {
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const [localConfig, setLocalConfig] = useState<LocalMatchConfig>(() => loadLocalConfig());
   const [selection, setSelection] = useState<SelectionState>(() => loadSelection());
+  const [stats, setStats] = useState<MatchStats>(() => loadStats());
+  const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
+  const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
+  const [resumeState, setResumeState] = useState<GameState | null>(null);
+  const [matchId, setMatchId] = useState(0);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [screen, setScreen] = useState<ScreenId>(() => screenFromHash());
 
@@ -139,6 +153,72 @@ export default function App() {
     [effectiveUnlocked],
   );
 
+  const handleStartMatch = useCallback(
+    (players: LocalPlayerConfig[]) => {
+      setMatchConfig(
+        players.map((p) => ({
+          color: p.color,
+          name: p.name,
+          kind: p.kind,
+          characterId: p.characterId,
+          aiDifficulty: p.aiDifficulty ?? 'medium',
+        })),
+      );
+      setResumeState(null);
+      setMatchId((n) => n + 1);
+      navigate('game');
+    },
+    [navigate],
+  );
+
+  const handleContinueMatch = useCallback(() => {
+    if (!savedGame) return;
+    setMatchConfig(
+      savedGame.players.map((p) => ({
+        color: p.color,
+        name: p.name,
+        kind: p.kind,
+        characterId: p.characterId,
+        aiDifficulty: p.aiDifficulty,
+      })),
+    );
+    setResumeState(savedGame);
+    setMatchId((n) => n + 1);
+    navigate('game');
+  }, [navigate, savedGame]);
+
+  const handleSaveGame = useCallback((next: GameState | null) => {
+    saveSavedGame(next);
+    setSavedGame(next);
+  }, []);
+
+  const handleFinishMatch = useCallback((result: MatchResult) => {
+    const firstHuman = result.players.find((pl) => pl.kind === 'human');
+    const humanWon = firstHuman !== undefined && result.winnerColor === firstHuman.color;
+    setStats((prev) => {
+      const updated: MatchStats = {
+        matches: prev.matches + 1,
+        wins: prev.wins + (humanWon ? 1 : 0),
+        points: prev.points + result.pointsForFirstHuman,
+      };
+      saveStats(updated);
+      return updated;
+    });
+    saveSavedGame(null);
+    setSavedGame(null);
+  }, []);
+
+  const handleExitGame = useCallback(
+    (discard: boolean) => {
+      if (discard) {
+        saveSavedGame(null);
+        setSavedGame(null);
+      }
+      navigate('home');
+    },
+    [navigate],
+  );
+
   const resetAll = useCallback(() => {
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
@@ -146,6 +226,10 @@ export default function App() {
     setSettings(DEFAULT_SETTINGS);
     setSelection({ ...DEFAULT_SELECTION, unlockedIds: [] });
     setPreviewId(null);
+    setStats({ ...DEFAULT_STATS });
+    setSavedGame(null);
+    setResumeState(null);
+    setMatchConfig(null);
   }, []);
 
   const previewLabel = previewId
@@ -165,7 +249,14 @@ export default function App() {
         onExitPreview={() => setPreviewId(null)}
       >
         {screen === 'home' && (
-          <HomeScreen t={t} lang={lang} character={selectedCharacter} onNavigate={navigate} />
+          <HomeScreen
+            t={t}
+            lang={lang}
+            character={selectedCharacter}
+            onNavigate={navigate}
+            hasSavedMatch={savedGame !== null && savedGame.phase !== 'finished'}
+            onContinueMatch={handleContinueMatch}
+          />
         )}
         {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} />}
         {screen === 'characters' && (
@@ -184,8 +275,11 @@ export default function App() {
             t={t}
             lang={lang}
             hostCharacter={selectedCharacter}
+            unlockedIds={effectiveUnlocked}
+            selectedCharacterId={selection.characterId}
             config={localConfig}
             onConfigChange={handleLocalConfig}
+            onStartMatch={handleStartMatch}
             onNavigate={navigate}
           />
         )}
@@ -206,11 +300,31 @@ export default function App() {
             t={t}
             lang={lang}
             character={selectedCharacter}
+            stats={stats}
             profile={profile}
             onSave={setProfile}
             onNavigate={navigate}
           />
         )}
+        {screen === 'game' &&
+          (matchConfig ? (
+            <GameScreen
+              key={matchId}
+              t={t}
+              lang={lang}
+              config={matchConfig}
+              initialState={resumeState}
+              sound={settings.sound}
+              haptics={settings.haptics}
+              reducedMotion={settings.reducedMotion}
+              onSoundChange={(v) => setSettings((prev) => ({ ...prev, sound: v }))}
+              onSaveGame={handleSaveGame}
+              onFinish={handleFinishMatch}
+              onExit={handleExitGame}
+            />
+          ) : (
+            <ModesScreen t={t} onNavigate={navigate} />
+          ))}
       </Layout>
     </div>
   );

@@ -1,0 +1,358 @@
+import { useState } from 'react';
+import type { Translations } from '../i18n/translations';
+import type { Lang, PlayerColor } from '../lib/types';
+import { getCharacterById } from '../data/characters';
+import { PLAYER_HEX } from '../game/constants';
+import { finishedCount, legalMoves } from '../game/engine';
+import { useLudoGame } from '../game/useLudoGame';
+import type { GameState, MatchResult, PlayerConfigInput } from '../game/types';
+import { CharacterArt } from '../components/CharacterArt';
+import { Dice } from '../components/Dice';
+import { Icon } from '../components/Icon';
+import { LudoBoard } from '../components/LudoBoard';
+import { Badge, GhostButton, GoldButton, Panel, PrimaryButton, Toggle, TokenDot } from '../components/ui';
+import { cn } from '../lib/cn';
+
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function difficultyLabel(t: Translations, d: 'easy' | 'medium' | 'hard'): string {
+  return d === 'easy' ? t.difficultyEasy : d === 'hard' ? t.difficultyHard : t.difficultyMedium;
+}
+
+export function GameScreen({
+  t,
+  lang,
+  config,
+  initialState,
+  sound,
+  haptics,
+  reducedMotion,
+  onSoundChange,
+  onSaveGame,
+  onFinish,
+  onExit,
+}: {
+  t: Translations;
+  lang: Lang;
+  config: PlayerConfigInput[];
+  initialState?: GameState | null;
+  sound: boolean;
+  haptics: boolean;
+  reducedMotion: boolean;
+  onSoundChange: (v: boolean) => void;
+  onSaveGame: (state: GameState | null) => void;
+  onFinish: (result: MatchResult) => void;
+  /** discard=true clears the saved match before leaving. */
+  onExit: (discard: boolean) => void;
+}) {
+  const [paused, setPaused] = useState(false);
+  const [result, setResult] = useState<MatchResult | null>(null);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const game = useLudoGame({
+    config,
+    initialState,
+    sound,
+    haptics,
+    reducedMotion,
+    paused: paused || result !== null,
+    onFinish: (res) => {
+      setResult(res);
+      onFinish(res);
+    },
+    onSave: onSaveGame,
+  });
+
+  const { state, current } = game;
+  const moves = legalMoves(state);
+  const noMoves = state.phase === 'move' && moves.length === 0;
+  const winner = result ? state.players.find((p) => p.color === result.winnerColor) : null;
+  const winnerChar = winner ? getCharacterById(winner.characterId ?? 'fares-alger') : null;
+
+  const statusText = result
+    ? `${t.winnerIs}: ${winner?.name ?? ''}`
+    : current.kind === 'ai'
+      ? `${t.aiThinking} ${current.name}`
+      : state.phase === 'roll'
+        ? t.yourTurn
+        : noMoves
+          ? t.msgNoMoves
+          : game.selectedToken === null
+            ? t.selectTokenFirst
+            : t.waitingForMove;
+
+  const doRestart = () => {
+    setConfirmRestart(false);
+    setConfirmDiscard(false);
+    setPaused(false);
+    setResult(null);
+    game.restart();
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl text-white shadow-dz-pop" style={{ background: PLAYER_HEX[current.color].main }}>
+            <Icon name="dice" className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="text-xl font-black text-cream-50 sm:text-2xl">
+              {t.turnOf} {current.name}
+            </h1>
+            <p className="text-[13px] font-bold text-cream-200/65">
+              <span className="dz-ltr">{state.players.length}</span> · {t.currentTurn}
+            </p>
+          </div>
+        </div>
+        {!result ? (
+          <GhostButton className="!px-4 !py-2.5 text-sm" onClick={() => { setPaused(true); setConfirmRestart(false); setConfirmDiscard(false); }}>
+            <Icon name="gear" className="h-4 w-4" />
+            {t.pauseGame}
+          </GhostButton>
+        ) : null}
+      </div>
+
+      {result && winner && winnerChar ? (
+        /* ---------------- Winner screen ---------------- */
+        <Panel className="dz-pop-in mx-auto max-w-2xl p-6 text-center sm:p-8" >
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[var(--theme-accent)] text-[var(--theme-accent-ink)] shadow-dz-glow">
+            <Icon name="trophy" className="h-8 w-8" />
+          </span>
+          <h2 className="mt-4 text-2xl font-black text-cream-50">{t.winnerTitle}</h2>
+          <div className="mx-auto mt-5 h-44 w-44 overflow-hidden rounded-full border-4 shadow-dz-glow" style={{ borderColor: PLAYER_HEX[winner.color].main }}>
+            <CharacterArt character={winnerChar} />
+          </div>
+          <p className="mt-4 text-sm font-extrabold text-[var(--theme-accent)]">{t.winnerIs}</p>
+          <p className="text-3xl font-black text-cream-50">{winner.name}</p>
+          <p className="mt-1 text-sm font-bold text-cream-200/70">{winnerChar.name[lang]}</p>
+
+          <div className="mt-6 grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
+              <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{formatDuration(result.durationMs)}</span></p>
+              <p className="text-[11px] font-bold text-cream-200/60">{t.durationLabel}</p>
+            </div>
+            <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
+              <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{result.pointsForFirstHuman}</span></p>
+              <p className="text-[11px] font-bold text-cream-200/60">{t.matchResultPoints}</p>
+            </div>
+            <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
+              <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{result.players.reduce((a, p) => a + p.rolls, 0)}</span></p>
+              <p className="text-[11px] font-bold text-cream-200/60">{t.rollsLabel}</p>
+            </div>
+          </div>
+
+          <h3 className="mb-3 mt-7 text-start text-sm font-black text-cream-100">{t.finalRanking}</h3>
+          <ol className="space-y-2">
+            {result.rankings.map((color: PlayerColor, i) => {
+              const p = result.players.find((rp) => rp.color === color);
+              if (!p) return null;
+              const pc = getCharacterById(p.characterId ?? 'fares-alger');
+              return (
+                <li key={color} className="flex items-center gap-3 rounded-2xl border border-cream-100/10 bg-night-950/40 px-3.5 py-2.5 text-start">
+                  <span className="dz-ltr grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold-400/15 text-sm font-black text-gold-400">
+                    {i + 1}
+                  </span>
+                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full">
+                    <CharacterArt character={pc} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-extrabold text-cream-50">{p.name}</span>
+                    <span className="block truncate text-xs font-semibold text-cream-200/60">{pc.name[lang]}</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-bold text-cream-200/75">
+                    {t.finishedTokensLabel} <span className="dz-ltr">{p.finishedTokens}/4</span> · {t.capturesLabel}{' '}
+                    <span className="dz-ltr">{p.captures}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <GoldButton onClick={doRestart}>
+              <Icon name="play" className="h-5 w-5" filled />
+              {t.playAgain}
+            </GoldButton>
+            <GhostButton onClick={() => onExit(false)}>
+              <Icon name="home" className="h-5 w-5" />
+              {t.backHome}
+            </GhostButton>
+          </div>
+        </Panel>
+      ) : (
+        /* ---------------- Board + sidebar ---------------- */
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
+          <Panel className="p-3 sm:p-5">
+            <LudoBoard
+              state={state}
+              selectedTokenIndex={game.selectedToken}
+              animToken={game.animToken}
+              captureFlashTrackIndex={game.captureFlash}
+              tokenLabel={t.tokenLabel}
+              moveLabel={t.moveTokenLabel}
+              onTokenClick={game.clickToken}
+              onDestinationClick={game.clickDestination}
+            />
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="star" className="h-4 w-4 text-gold-500" />
+                {t.legendSafe}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-gold-500" />
+                {t.legendMove}
+              </span>
+            </div>
+          </Panel>
+
+          <div className="space-y-4">
+            <Panel className="p-5">
+              <p className="font-black text-cream-50">{statusText}</p>
+              {game.messageKey ? (
+                <p className="mt-2 rounded-xl bg-gold-400/12 px-3 py-2 text-sm font-extrabold text-gold-400" role="status">
+                  {t[game.messageKey]}
+                </p>
+              ) : null}
+              <div className="mt-4 flex items-center gap-4">
+                <Dice
+                  value={game.displayDice}
+                  rolling={game.rolling}
+                  disabled={!game.canRoll}
+                  label={t.diceLabel}
+                  onClick={game.canRoll ? game.roll : undefined}
+                />
+                <div className="min-w-0 flex-1">
+                  <GoldButton onClick={game.roll} disabled={!game.canRoll} className="w-full">
+                    <Icon name="dice" className="h-5 w-5" />
+                    {t.rollDice}
+                  </GoldButton>
+                  <p className="mt-2 text-[13px] font-semibold text-cream-200/60">
+                    {t.diceLabel}:{' '}
+                    <span className="dz-ltr font-black text-cream-100">{game.displayDice ?? '—'}</span>
+                  </p>
+                </div>
+              </div>
+
+              {game.isHumanTurn && state.phase === 'move' && game.movableIndices.length > 0 ? (
+                <div className="mt-4 border-t border-cream-100/10 pt-4">
+                  <p className="mb-2.5 text-sm font-extrabold text-cream-100">{t.waitingForMove}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {game.movableIndices.map((idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => game.moveDirectly(idx)}
+                        aria-pressed={game.selectedToken === idx}
+                        className={cn(
+                          'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-extrabold transition active:scale-95',
+                          game.selectedToken === idx
+                            ? 'border-gold-400 bg-gold-400/20 text-gold-400'
+                            : 'border-cream-100/20 bg-cream-100/5 text-cream-100 hover:bg-cream-100/12',
+                        )}
+                      >
+                        <TokenDot color={current.color} className="h-4 w-4" />
+                        {t.tokenLabel} <span className="dz-ltr">{idx + 1}</span>
+                        <Icon name="play" className="h-3.5 w-3.5" filled />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </Panel>
+
+            <Panel className="p-4">
+              <ul className="space-y-2.5">
+                {state.players.map((p) => {
+                  const isCurrent = p.color === current.color;
+                  const pc = getCharacterById(p.characterId ?? 'fares-alger');
+                  const inBase = p.tokens.filter((tkn) => tkn.progress === -1).length;
+                  return (
+                    <li
+                      key={p.color}
+                      className={cn(
+                        'flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition',
+                        isCurrent ? 'bg-[var(--theme-surface2)] shadow-dz-pop' : 'border-transparent bg-night-950/30',
+                      )}
+                      style={isCurrent ? { borderColor: PLAYER_HEX[p.color].main } : undefined}
+                    >
+                      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2" style={{ borderColor: PLAYER_HEX[p.color].main }}>
+                        <CharacterArt character={pc} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate font-extrabold text-cream-50">{p.name}</span>
+                          <TokenDot color={p.color} className="h-3.5 w-3.5 shrink-0" />
+                        </span>
+                        <span className="block truncate text-xs font-semibold text-cream-200/60">
+                          {pc.name[lang]} · {p.kind === 'ai' ? `${t.aiLabel} (${difficultyLabel(t, p.aiDifficulty)})` : t.humanLabel}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] font-bold text-cream-200/55">
+                          {t.finishedTokensLabel} <span className="dz-ltr">{finishedCount(p)}/4</span> · {t.capturesLabel}{' '}
+                          <span className="dz-ltr">{p.captures}</span> · {t.tokensInBaseLabel}{' '}
+                          <span className="dz-ltr">{inBase}</span>
+                        </span>
+                      </span>
+                      {isCurrent ? <Badge tone="gold">{t.currentTurn}</Badge> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Panel>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- Pause menu ---------------- */}
+      {paused && !result ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t.gamePaused}>
+          <button type="button" aria-label={t.resumeGame} onClick={() => setPaused(false)} className="absolute inset-0 bg-night-950/75 backdrop-blur-sm" />
+          <Panel className="dz-pop-in relative w-full max-w-md p-6">
+            <h2 className="text-xl font-black text-cream-50">{t.gamePaused}</h2>
+            <div className="mt-5 space-y-2.5">
+              <PrimaryButton className="w-full" onClick={() => setPaused(false)}>
+                <Icon name="play" className="h-5 w-5" filled />
+                {t.resumeGame}
+              </PrimaryButton>
+              <div className="flex items-center justify-between rounded-2xl border border-cream-100/12 bg-night-950/40 px-4 py-3">
+                <span className="font-bold text-cream-100">{t.soundLabel}</span>
+                <Toggle checked={sound} onChange={onSoundChange} label={t.soundLabel} />
+              </div>
+              <GhostButton
+                className="w-full"
+                onClick={() => (confirmRestart ? doRestart() : setConfirmRestart(true))}
+              >
+                <Icon name="sparkles" className="h-5 w-5" />
+                {confirmRestart ? t.restartConfirm : t.restartMatch}
+              </GhostButton>
+              <GhostButton className="w-full" onClick={() => onExit(false)}>
+                <Icon name="home" className="h-5 w-5" />
+                {t.exitKeepSaved}
+              </GhostButton>
+              <button
+                type="button"
+                onClick={() => (confirmDiscard ? onExit(true) : setConfirmDiscard(true))}
+                className={cn(
+                  'flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 font-extrabold transition active:scale-[0.98]',
+                  confirmDiscard
+                    ? 'bg-dzred-500 text-white shadow-dz-pop hover:bg-dzred-400'
+                    : 'border border-dzred-400/50 bg-dzred-500/10 text-red-200 hover:bg-dzred-500/20',
+                )}
+              >
+                <Icon name="trash" className="h-5 w-5" />
+                {confirmDiscard ? t.confirmDiscard : t.exitDiscard}
+              </button>
+            </div>
+          </Panel>
+        </div>
+      ) : null}
+    </div>
+  );
+}

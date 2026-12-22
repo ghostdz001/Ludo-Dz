@@ -26,14 +26,14 @@ describe('i18n (Phase 1)', () => {
 });
 
 describe('game modes honesty (Phase 1)', () => {
-  it('only local setup is available; CPU and online are disabled coming-soon', () => {
+  it('local and CPU setup are available (Phase 3); online stays disabled coming-soon', () => {
     const modes = getModes(ar as never);
     const byId = Object.fromEntries(modes.map((m) => [m.id, m]));
     expect(byId.local.available).toBe(true);
     expect(byId.local.target).toBe('setup');
-    expect(byId.cpu.available).toBe(false);
+    expect(byId.cpu.available).toBe(true);
+    expect(byId.cpu.target).toBe('setup');
     expect(byId.online.available).toBe(false);
-    expect(byId.cpu.target).toBeUndefined();
     expect(byId.online.target).toBeUndefined();
   });
 });
