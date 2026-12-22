@@ -88,12 +88,93 @@ body {
 }
 
 /* Subtle Algerian geometric backdrop: layered radial glows + fine dot grid */
+:root {
+  --theme-bg1: #06231a;
+  --theme-bg2: #082e21;
+  --theme-bg3: #04150e;
+  --theme-primary: #0b8a46;
+  --theme-primary2: #006233;
+  --theme-accent: #ffc857;
+  --theme-accent2: #c99327;
+  --theme-accent-ink: #10231a;
+  --theme-surface: #082e21;
+  --theme-surface2: #0a3d2c;
+  --theme-line: rgb(255 200 87 / 0.25);
+  --theme-glow: rgb(255 200 87 / 0.35);
+  --theme-dice-bg: #fffdf6;
+  --theme-dice-dot: #b50d2c;
+}
+
 .dz-backdrop {
   background:
-    radial-gradient(900px 520px at 85% -10%, rgb(0 122 61 / 0.35), transparent 60%),
-    radial-gradient(760px 480px at 8% 110%, rgb(210 16 52 / 0.20), transparent 55%),
-    radial-gradient(560px 360px at 50% 45%, rgb(255 200 87 / 0.07), transparent 60%),
-    linear-gradient(180deg, #082e21 0%, #06231a 45%, #04150e 100%);
+    radial-gradient(900px 520px at 85% -10%, color-mix(in srgb, var(--theme-primary) 38%, transparent), transparent 60%),
+    radial-gradient(760px 480px at 8% 110%, color-mix(in srgb, var(--theme-accent) 24%, transparent), transparent 55%),
+    radial-gradient(560px 360px at 50% 45%, color-mix(in srgb, var(--theme-accent) 8%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--theme-bg2) 0%, var(--theme-bg1) 45%, var(--theme-bg3) 100%);
+}
+
+.dz-surface {
+  background-color: color-mix(in srgb, var(--theme-surface) 88%, transparent);
+  border-color: var(--theme-line);
+}
+.dz-surface2 {
+  background-color: color-mix(in srgb, var(--theme-surface2) 88%, transparent);
+  border-color: var(--theme-line);
+}
+.dz-bar {
+  background-color: color-mix(in srgb, var(--theme-surface) 82%, transparent);
+}
+.dz-btn-primary {
+  background-image: linear-gradient(180deg, var(--theme-primary), var(--theme-primary2));
+}
+.dz-btn-accent {
+  background-image: linear-gradient(180deg, var(--theme-accent), var(--theme-accent2));
+  color: var(--theme-accent-ink);
+  box-shadow: 0 0 0 1px var(--theme-glow), 0 12px 32px -12px var(--theme-glow);
+}
+.dz-nav-active {
+  background-image: linear-gradient(to left, var(--theme-primary), var(--theme-primary2));
+}
+.dz-pop-in {
+  animation: popIn 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.94) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.dz-pattern-algiers {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--theme-accent) 13%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--theme-accent) 13%, transparent) 1px, transparent 1px);
+  background-size: 34px 20px;
+}
+.dz-pattern-constantine {
+  background-image:
+    repeating-linear-gradient(45deg, color-mix(in srgb, var(--theme-accent) 14%, transparent) 0 1.5px, transparent 1.5px 26px),
+    repeating-linear-gradient(-45deg, color-mix(in srgb, var(--theme-primary) 20%, transparent) 0 1.5px, transparent 1.5px 26px);
+}
+.dz-pattern-sahara {
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--theme-accent) 24%, transparent) 2px, transparent 2.6px),
+    radial-gradient(color-mix(in srgb, var(--theme-accent) 13%, transparent) 1.4px, transparent 2px);
+  background-size: 30px 30px, 30px 30px;
+  background-position: 0 0, 15px 15px;
+}
+.dz-pattern-oran {
+  background-image:
+    radial-gradient(circle at 12px 16px, transparent 11px, color-mix(in srgb, var(--theme-accent) 18%, transparent) 12px, transparent 13px);
+  background-size: 24px 18px;
+}
+.dz-pattern-tlemcen {
+  background-image:
+    conic-gradient(from 45deg, color-mix(in srgb, var(--theme-accent) 16%, transparent) 25%, transparent 0 50%);
+  background-size: 30px 30px;
+}
+.dz-pattern-kabylie {
+  background-image:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--theme-accent) 17%, transparent) 0 3px, transparent 3px 18px),
+    repeating-linear-gradient(-135deg, color-mix(in srgb, var(--theme-primary) 22%, transparent) 0 3px, transparent 3px 18px);
 }
 .dz-dotgrid {
   background-image: radial-gradient(rgb(255 246 229 / 0.07) 1px, transparent 1px);
@@ -102,7 +183,7 @@ body {
 
 /* Focus visibility for keyboard users (RTL-safe) */
 :focus-visible {
-  outline: 3px solid var(--color-gold-400);
+  outline: 3px solid var(--theme-accent, var(--color-gold-400));
   outline-offset: 2px;
   border-radius: 6px;
 }

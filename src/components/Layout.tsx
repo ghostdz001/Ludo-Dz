@@ -16,6 +16,7 @@ function navItems(t: Translations): NavItem[] {
   return [
     { id: 'home', label: t.navHome, icon: 'home' },
     { id: 'modes', label: t.navModes, icon: 'play' },
+    { id: 'characters', label: t.navCharacters, icon: 'sparkles' },
     { id: 'howto', label: t.navHowto, icon: 'book' },
     { id: 'profile', label: t.navProfile, icon: 'user' },
     { id: 'settings', label: t.navSettings, icon: 'gear' },
@@ -34,6 +35,9 @@ export function Layout({
   t,
   profileName,
   profileColor,
+  patternClass = 'dz-pattern-algiers',
+  previewLabel,
+  onExitPreview,
   children,
 }: {
   screen: ScreenId;
@@ -41,6 +45,11 @@ export function Layout({
   t: Translations;
   profileName: string;
   profileColor: string;
+  /** Phase 2: environment pattern class of the active theme. */
+  patternClass?: string;
+  /** Phase 2: when set, a theme-preview banner is shown above the content. */
+  previewLabel?: string | null;
+  onExitPreview?: () => void;
   children: ReactNode;
 }) {
   const items = navItems(t);
@@ -52,10 +61,15 @@ export function Layout({
   return (
     <div className="dz-backdrop min-h-dvh">
       <div className="dz-dotgrid pointer-events-none fixed inset-0" aria-hidden="true" />
+      <div
+        key={patternClass}
+        className={cn('animate-fade-up pointer-events-none fixed inset-0 opacity-60', patternClass)}
+        aria-hidden="true"
+      />
 
       <div className="relative mx-auto flex w-full max-w-7xl">
         {/* ---------- Desktop sidebar ---------- */}
-        <aside className="sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 bg-night-900/70 px-5 py-6 backdrop-blur md:flex">
+        <aside className="dz-bar sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 px-5 py-6 backdrop-blur md:flex">
           <button type="button" onClick={() => go('home')} className="text-start" aria-label={t.brandSub}>
             <BrandWordmark t={t} />
           </button>
@@ -73,7 +87,7 @@ export function Layout({
                   className={cn(
                     'flex items-center gap-3 rounded-2xl px-4 py-3 text-start text-[15px] font-bold transition',
                     active
-                      ? 'bg-gradient-to-l from-dz-500/90 to-dz-600/60 text-white shadow-dz-pop'
+                      ? 'dz-nav-active text-white shadow-dz-pop'
                       : 'text-cream-200/85 hover:bg-cream-100/10 hover:text-cream-50',
                   )}
                 >
@@ -108,7 +122,7 @@ export function Layout({
         {/* ---------- Main column ---------- */}
         <div className="min-w-0 flex-1">
           {/* Mobile top bar */}
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cream-100/10 bg-night-900/85 px-4 py-3 backdrop-blur md:hidden">
+          <header className="dz-bar sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-cream-100/10 px-4 py-3 backdrop-blur md:hidden">
             <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
               <BrandWordmark t={t} compact />
             </button>
@@ -123,17 +137,32 @@ export function Layout({
             </button>
           </header>
 
+          {previewLabel ? (
+            <div className="dz-pop-in mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--theme-line)] bg-[var(--theme-surface2)] px-4 py-3 sm:mx-6 md:mx-10" role="status">
+              <p className="flex items-center gap-2 text-sm font-extrabold text-cream-50">
+                <Icon name="sparkles" className="h-4 w-4 text-[var(--theme-accent)]" />
+                {previewLabel}
+              </p>
+              <button
+                type="button"
+                onClick={onExitPreview}
+                className="dz-btn-accent rounded-xl px-4 py-2 text-sm font-black transition hover:brightness-105 active:scale-[0.98]"
+              >
+                {t.exitPreview}
+              </button>
+            </div>
+          ) : null}
           <main className="px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-10">{children}</main>
         </div>
       </div>
 
       {/* ---------- Mobile bottom navigation ---------- */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 bg-night-900/92 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="dz-bar fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label={t.brandName}
       >
         <DzFlagStrip className="h-1 rounded-none opacity-80" />
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {items.map((item) => {
             const active = screen === item.id || (item.id === 'modes' && screen === 'setup');
             return (
@@ -144,10 +173,10 @@ export function Layout({
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-bold transition',
-                  active ? 'text-gold-400' : 'text-cream-200/70 hover:text-cream-50',
+                  active ? 'text-[var(--theme-accent)]' : 'text-cream-200/70 hover:text-cream-50',
                 )}
               >
-                <span className={cn('grid h-9 w-12 place-items-center rounded-xl', active && 'bg-dz-500/25')}>
+                <span className={cn('grid h-9 w-12 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
                   <Icon name={item.icon} className="h-5 w-5" />
                 </span>
                 {item.label}

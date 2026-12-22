@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import {
   PLAYER_COLOR_ORDER,
+  type Lang,
   type LocalMatchConfig,
   type PlayerColor,
   type ScreenId,
 } from '../lib/types';
+import { getCharacterById, type GameCharacter } from '../data/characters';
+import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
 import { BoardPreview } from '../components/BoardPreview';
 import { Badge, GhostButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
@@ -21,11 +24,15 @@ const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
 
 export function LocalSetupScreen({
   t,
+  lang = 'ar',
+  hostCharacter = getCharacterById('fares-alger'),
   config,
   onConfigChange,
   onNavigate,
 }: {
   t: Translations;
+  lang?: Lang;
+  hostCharacter?: GameCharacter;
   config: LocalMatchConfig;
   onConfigChange: (c: LocalMatchConfig) => void;
   onNavigate: (s: ScreenId) => void;
@@ -187,6 +194,16 @@ export function LocalSetupScreen({
                 </li>
               ))}
             </ul>
+            {/* Phase 2: device host hero */}
+            <div className="mt-4 flex items-center gap-3 border-t border-cream-100/10 pt-4">
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[var(--theme-line)]">
+                <CharacterArt character={hostCharacter} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-black tracking-wide text-[var(--theme-accent)]">{t.setupHostLabel}</p>
+                <p className="truncate text-sm font-extrabold text-cream-50">{hostCharacter.name[lang]}</p>
+              </div>
+            </div>
           </Panel>
         </div>
       </div>

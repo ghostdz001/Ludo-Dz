@@ -134,8 +134,8 @@ export function BoardPreview({ className }: { className?: string }) {
         <polygon points="144,144 96,144 120,120" fill="#2E7DE9" />
         <polygon points="96,144 96,96 120,120" fill="#E63B4E" />
       </g>
-      <circle cx={120} cy={120} r={7} fill="#FFFDF6" stroke="#C99327" strokeWidth={1.4} />
-      <path d="M120 115.2l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5Z" fill="#006233" />
+      <circle cx={120} cy={120} r={7} fill="#FFFDF6" strokeWidth={1.4} style={{ stroke: 'var(--theme-accent, #C99327)' }} />
+      <path d="M120 115.2l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5Z" style={{ fill: 'var(--theme-primary2, #006233)' }} />
       {/* Travelling tokens on the track (decorative animation) */}
       <TrackToken x={128} y={40} color="#1DB954" dark="#0B7A38" animate delay="0s" />
       <TrackToken x={176} y={104} color="#FFC21F" dark="#C99327" animate delay="0.5s" />

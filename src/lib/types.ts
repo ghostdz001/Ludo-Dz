@@ -1,6 +1,18 @@
 /** Shared Phase 1 models. The Phase 2 game engine will build on these. */
 
-export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile';
+export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters';
+
+/** Phase 2 selection state: the chosen character + permanently unlocked ids. */
+export interface SelectionState {
+  characterId: string;
+  unlockedIds: string[];
+}
+
+/** Default selection (Phase 2): فارس الجزائر is the starter hero. */
+export const DEFAULT_SELECTION: SelectionState = {
+  characterId: 'fares-alger',
+  unlockedIds: [],
+};
 
 export type Lang = 'ar' | 'fr' | 'en';
 

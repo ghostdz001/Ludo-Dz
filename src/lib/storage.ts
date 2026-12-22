@@ -1,5 +1,6 @@
 import {
   DEFAULT_PROFILE,
+  DEFAULT_SELECTION,
   DEFAULT_SETTINGS,
   defaultLocalConfig,
   type AppSettings,
@@ -7,12 +8,15 @@ import {
   type LocalMatchConfig,
   type PlayerColor,
   type PlayerProfile,
+  type SelectionState,
 } from './types';
+import { isValidCharacterId } from '../data/characters';
 
 const KEYS = {
   settings: 'ludo-dz:settings:v1',
   profile: 'ludo-dz:profile:v1',
   localConfig: 'ludo-dz:local-config:v1',
+  selection: 'ludo-dz:selection:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -72,6 +76,31 @@ export function loadLocalConfig(): LocalMatchConfig {
 }
 export function saveLocalConfig(config: LocalMatchConfig): void {
   writeJson(KEYS.localConfig, config);
+}
+
+/** Phase 2: persisted character selection + unlocked roster. Invalid ids are dropped. */
+export function loadSelection(): SelectionState {
+  try {
+    const raw = window.localStorage.getItem(KEYS.selection);
+    if (!raw) return { ...DEFAULT_SELECTION };
+    const parsed = JSON.parse(raw) as Partial<SelectionState>;
+    const unlockedIds = Array.isArray(parsed.unlockedIds)
+      ? parsed.unlockedIds.filter((id) => typeof id === 'string' && isValidCharacterId(id))
+      : [];
+    return {
+      characterId:
+        typeof parsed.characterId === 'string' && isValidCharacterId(parsed.characterId)
+          ? parsed.characterId
+          : DEFAULT_SELECTION.characterId,
+      unlockedIds,
+    };
+  } catch {
+    return { ...DEFAULT_SELECTION };
+  }
+}
+
+export function saveSelection(selection: SelectionState): void {
+  writeJson(KEYS.selection, selection);
 }
 
 export function clearAllLocalData(): void {
