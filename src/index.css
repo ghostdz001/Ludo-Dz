@@ -407,3 +407,19 @@ body.ludo-locked {
 @media (prefers-reduced-motion: reduce) {
   .ludo-dice-face { animation: none !important; }
 }
+
+/* Dice must visibly MOVE: fast tumble while rolling + tap wiggle */
+.ludo-dice-rolling { animation: ludo-dice-tumble 650ms ease-in-out; }
+@keyframes ludo-dice-tumble {
+  0% { transform: rotate(0deg) translateY(0) scale(1); }
+  30% { transform: rotate(150deg) translateY(-12%) scale(1.14); }
+  55% { transform: rotate(255deg) translateY(3%) scale(0.95); }
+  80% { transform: rotate(325deg) translateY(-5%) scale(1.03); }
+  100% { transform: rotate(360deg) translateY(0) scale(1); }
+}
+.ludo-dice-wiggle { animation: ludo-dice-wiggle 300ms ease-in-out; }
+@keyframes ludo-dice-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  60% { transform: rotate(8deg); }
+}

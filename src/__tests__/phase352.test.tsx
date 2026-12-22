@@ -166,15 +166,43 @@ describe('Phase 3.5A.2 dice follows the pointer', () => {
 
     pe(el, 'pointerdown', 100, 100);
     pe(el, 'pointermove', 150, 112);
-    // follows the pointer and tilts towards the drag direction
-    expect(el.style.transform).toContain('translate(50px, 12px)');
+    // follows the pointer (lifted above the fingertip) and tilts towards it
+    expect(el.style.transform).toContain('translate(50px, -42px)');
     expect(el.style.transform).toContain('rotateY(16deg)');
     expect(el.style.transform).toMatch(/rotateX\(-3\.84\d*deg\)/);
 
     pe(el, 'pointerup', 165, 118);
     expect(onClick).toHaveBeenCalledTimes(1);
-    // returns smoothly to its dock position (transform cleared)
-    await waitFor(() => expect(el.style.transform).toBe(''), { timeout: 1500 });
+    // drag transform clears; the dice rests near the centre again
+    await waitFor(() => {
+      expect(el.style.transform).toContain('translate(');
+      expect(el.style.transform).not.toContain('165px');
+    }, { timeout: 1500 });
+  });
+
+  it('each roll lands at a new near-centre spot; a short tap only wiggles', async () => {
+    const spy = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(0.75) // x -> +21%
+      .mockReturnValueOnce(0.25) // y -> -21%
+      .mockReturnValue(0.5);
+    const onClick = vi.fn();
+    const { getByRole, rerender } = render(
+      <Dice value={3} label={ar.diceLabel} hint={ar.diceDragHint} onClick={onClick} />,
+    );
+    const el = getByRole('button');
+
+    // short tap: wiggle feedback, never a roll
+    pe(el, 'pointerdown', 100, 100);
+    pe(el, 'pointerup', 104, 102);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(el.querySelector('.ludo-dice-face')?.classList.contains('ludo-dice-wiggle')).toBe(true);
+
+    // roll starts -> dice moves to its new random near-centre resting spot
+    rerender(<Dice value={3} rolling label={ar.diceLabel} hint={ar.diceDragHint} onClick={onClick} />);
+    await waitFor(() => expect(el.style.transform).toContain('translate(21%, -21%)'));
+    expect(el.querySelector('.ludo-dice-face')?.classList.contains('ludo-dice-rolling')).toBe(true);
+    spy.mockRestore();
   });
 
   it('tilt reverses sign when dragging the opposite way', () => {
@@ -185,7 +213,7 @@ describe('Phase 3.5A.2 dice follows the pointer', () => {
     const el = getByRole('button');
     pe(el, 'pointerdown', 150, 100);
     pe(el, 'pointermove', 110, 88);
-    expect(el.style.transform).toContain('translate(-40px, -12px)');
+    expect(el.style.transform).toContain('translate(-40px, -66px)');
     expect(el.style.transform).toMatch(/rotateY\(-12\.8\d*deg\)/);
     pe(el, 'pointercancel', 110, 88);
     expect(onClick).not.toHaveBeenCalled(); // cancelled drag never rolls

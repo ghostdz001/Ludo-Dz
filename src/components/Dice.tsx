@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 
 const PIPS: Record<number, string[]> = {
@@ -23,11 +23,15 @@ const POS: Record<string, string> = {
 /**
  * Minimum pointer travel (CSS px) that counts as a deliberate
  * drag/flick of the dice (Phase 3.5A.1, kept in 3.5A.2). Shorter
- * touches are accidental and never roll.
+ * touches are accidental: they never roll (they only wiggle the dice).
  */
 export const DICE_DRAG_THRESHOLD_PX = 32;
 
 const MAX_DRAG_OFFSET_PX = 64;
+/** Touch drags lift the dice above the fingertip so it stays visible. */
+const TOUCH_LIFT_PX = -54;
+/** Resting spots stay within this % of the dice size around the centre. */
+const REST_RANGE_PCT = 42;
 
 interface DragState {
   dx: number;
@@ -39,17 +43,20 @@ interface DragState {
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /**
- * Physical in-board dice (Phase 3.5A.2).
+ * Physical in-board dice (Phase 3.5A.2c revision — "the dice must move").
  *
- * The player grabs the dice and drags/flicks it (mouse or touch):
- * the dice follows the pointer with 3D tilt (rotateX/rotateY from
- * drag direction, extra spin from flick velocity). Releasing after
- * a deliberate gesture (>= DICE_DRAG_THRESHOLD_PX) triggers exactly
- * one roll via `onClick`; the dice then tumbles back to its dock
- * position with a bounce while the engine hook cycles cosmetic
- * faces and settles on the true result — the face shown here is
- * always the engine `value`. Short taps never roll. Keyboard:
- * Enter/Space activates the same roll.
+ * - Grabbing (touch/mouse) drags the dice with the pointer (touch
+ *   drags float above the fingertip), tilting in 3D by drag direction
+ *   and flick velocity. Window-level listeners keep tracking even if
+ *   pointer capture is unavailable (e.g. inside preview iframes).
+ * - Releasing after a deliberate drag/flick triggers exactly one roll
+ *   (`onClick`); the face then plays a fast tumble (`.ludo-dice-rolling`)
+ *   while the engine hook cycles cosmetic faces and settles on the true
+ *   value, and the dice lands at a **new resting spot near the centre**
+ *   every roll (random offset within REST_RANGE_PCT of its own size) —
+ *   it never sits statically in the same place between rolls.
+ * - A short tap only wiggles the dice (no roll) for tactile feedback.
+ * - Keyboard: Enter/Space rolls; the same random landing applies.
  */
 export function Dice({
   value,
@@ -75,9 +82,27 @@ export function Dice({
   const lastRef = useRef<{ x: number; y: number; t: number } | null>(null);
   const velocityRef = useRef(0);
   const rolledRef = useRef(false);
+  const pointerTypeRef = useRef<string>('mouse');
   const timersRef = useRef<number[]>([]);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [returning, setReturning] = useState(false);
+  const [wiggle, setWiggle] = useState(false);
+  /** Random near-centre resting offset (percent of dice size). */
+  const [rest, setRest] = useState({ x: 0, y: 0 });
+
+  /* Every roll (drag, keyboard or AI) lands at a fresh near-centre spot. */
+  useEffect(() => {
+    if (rolling) {
+      setRest({
+        x: (Math.random() * 2 - 1) * REST_RANGE_PCT,
+        y: (Math.random() * 2 - 1) * REST_RANGE_PCT,
+      });
+    }
+  }, [rolling]);
+
+  useEffect(() => () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+  }, []);
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -90,7 +115,7 @@ export function Dice({
     rz: clamp(dx * 0.18 + velocityRef.current * 26, -30, 30),
   });
 
-  /** Ease the dice back to its dock with a soft bounce. */
+  /** Ease the dice back to its resting spot with a soft bounce. */
   const snapBack = (from: DragState | null) => {
     startRef.current = null;
     lastRef.current = null;
@@ -103,46 +128,30 @@ export function Dice({
     );
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!interactive || startRef.current) return;
-    clearTimers();
-    setReturning(false);
-    startRef.current = { x: e.clientX, y: e.clientY };
-    lastRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
-    velocityRef.current = 0;
-    rolledRef.current = false;
-    setDrag({ dx: 0, dy: 0, rz: 0 });
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      /* pointer capture unsupported — dragging still tracked via bubbling */
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const moveClient = (clientX: number, clientY: number) => {
     const start = startRef.current;
     if (!start || !interactive) return;
     const now = performance.now();
     const last = lastRef.current;
     if (last) {
       const dt = Math.max(now - last.t, 1);
-      const inst = Math.hypot(e.clientX - last.x, e.clientY - last.y) / dt; // px/ms
+      const inst = Math.hypot(clientX - last.x, clientY - last.y) / dt; // px/ms
       velocityRef.current = velocityRef.current * 0.65 + inst * 0.35;
-      lastRef.current = { x: e.clientX, y: e.clientY, t: now };
+      lastRef.current = { x: clientX, y: clientY, t: now };
     }
     setDrag(
       tiltFor(
-        clamp(e.clientX - start.x, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
-        clamp(e.clientY - start.y, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+        clamp(clientX - start.x, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+        clamp(clientY - start.y, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
       ),
     );
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const upClient = (clientX: number, clientY: number) => {
     const start = startRef.current;
     if (!start) return;
-    const rawDx = e.clientX - start.x;
-    const rawDy = e.clientY - start.y;
+    const rawDx = clientX - start.x;
+    const rawDy = clientY - start.y;
     const dist = Math.hypot(rawDx, rawDy);
     const finalDrag = tiltFor(
       clamp(rawDx, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
@@ -152,12 +161,58 @@ export function Dice({
     if (shouldRoll && onClick) {
       rolledRef.current = true;
       onClick();
+    } else if (interactive && !rolledRef.current) {
+      // Short tap: lively wiggle feedback, but never a roll.
+      setWiggle(true);
+      timersRef.current.push(window.setTimeout(() => setWiggle(false), 320));
     }
     snapBack(finalDrag);
   };
 
-  const handlePointerCancel = () => {
+  const cancelDrag = () => {
     if (startRef.current) snapBack(drag);
+  };
+
+  const moveRef = useRef(moveClient);
+  moveRef.current = moveClient;
+  const upRef = useRef(upClient);
+  upRef.current = upClient;
+  const cancelRef = useRef(cancelDrag);
+  cancelRef.current = cancelDrag;
+
+  /* Track the pointer on the window too, so dragging keeps following
+     the finger even if pointer capture is unavailable. */
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e: PointerEvent) => moveRef.current(e.clientX, e.clientY);
+    const onUp = (e: PointerEvent) => upRef.current(e.clientX, e.clientY);
+    const onCancel = () => cancelRef.current();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+  }, [drag !== null]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || startRef.current) return;
+    clearTimers();
+    setReturning(false);
+    setWiggle(false);
+    pointerTypeRef.current = e.pointerType || 'mouse';
+    startRef.current = { x: e.clientX, y: e.clientY };
+    lastRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+    velocityRef.current = 0;
+    rolledRef.current = false;
+    setDrag({ dx: 0, dy: 0, rz: 0 });
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* pointer capture unsupported — window listeners keep tracking */
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -169,13 +224,14 @@ export function Dice({
   };
 
   const ariaLabel = `${label}: ${value ?? '—'}${interactive && hint ? ` — ${hint}` : ''}`;
+  const lift = drag && pointerTypeRef.current === 'touch' ? TOUCH_LIFT_PX : 0;
 
   const transform = drag
-    ? `translate(${drag.dx}px, ${drag.dy}px) perspective(520px) ` +
+    ? `translate(${drag.dx}px, ${drag.dy + lift}px) perspective(520px) ` +
       `rotateX(${clamp(-drag.dy * 0.32, -24, 24)}deg) ` +
       `rotateY(${clamp(drag.dx * 0.32, -24, 24)}deg) ` +
       `rotate(${drag.rz}deg) scale(1.06)`
-    : undefined;
+    : `translate(${rest.x}%, ${rest.y}%)`;
 
   return (
     <div
@@ -185,9 +241,9 @@ export function Dice({
       aria-disabled={interactive ? undefined : true}
       title={hint}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
+      onPointerMove={(e) => moveClient(e.clientX, e.clientY)}
+      onPointerUp={(e) => upClient(e.clientX, e.clientY)}
+      onPointerCancel={cancelDrag}
       onKeyDown={handleKeyDown}
       className={cn(
         'ludo-dice relative h-24 w-24 shrink-0 touch-none select-none sm:h-28 sm:w-28',
@@ -200,10 +256,10 @@ export function Dice({
         touchAction: 'none',
         transform,
         transition: returning
-          ? 'transform 440ms cubic-bezier(.2, 1.45, .36, 1)'
+          ? 'transform 460ms cubic-bezier(.2, 1.45, .36, 1)'
           : drag
             ? undefined
-            : 'transform 200ms ease-out',
+            : 'transform 480ms cubic-bezier(.2, 1.4, .36, 1)',
       }}
     >
       {/* Face (tumbles independently while the engine rolls) */}
@@ -211,7 +267,8 @@ export function Dice({
         aria-hidden="true"
         className={cn(
           'ludo-dice-face absolute inset-0 rounded-[1.6rem]',
-          rolling && 'animate-dice-tumble',
+          rolling && 'ludo-dice-rolling',
+          !rolling && wiggle && 'ludo-dice-wiggle',
         )}
         style={{
           background: 'var(--theme-dice-bg, #FFFDF6)',
