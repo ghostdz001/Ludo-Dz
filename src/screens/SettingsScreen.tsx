@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { AppSettings, Lang, ScreenId } from '../lib/types';
+import { getCharacterById, type GameCharacter } from '../data/characters';
+import { CharacterArt } from '../components/CharacterArt';
 import { playClick } from '../lib/sound';
 import { Icon } from '../components/Icon';
 import { Badge, Panel, ScreenHeader, Toggle } from '../components/ui';
@@ -36,12 +38,16 @@ function SettingRow({
 
 export function SettingsScreen({
   t,
+  lang = 'ar',
+  character = getCharacterById('fares-alger'),
   settings,
   onChange,
   onResetAll,
   onNavigate,
 }: {
   t: Translations;
+  lang?: Lang;
+  character?: GameCharacter;
   settings: AppSettings;
   onChange: (s: AppSettings) => void;
   onResetAll: () => void;
@@ -115,6 +121,27 @@ export function SettingsScreen({
           <SettingRow title={t.musicLabel} desc={t.musicDesc} checked={settings.music} onToggle={(v) => patch({ music: v })} />
           <SettingRow title={t.hapticsLabel} desc={t.hapticsDesc} checked={settings.haptics} onToggle={(v) => patch({ haptics: v })} />
           <SettingRow title={t.motionLabel} desc={t.motionDesc} checked={settings.reducedMotion} onToggle={(v) => patch({ reducedMotion: v })} />
+        </div>
+      </Panel>
+
+      {/* Phase 2: active character theme readout */}
+      <Panel className="animate-fade-up p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[var(--theme-line)] shadow-dz-pop">
+            <CharacterArt character={character} />
+          </div>
+          <div className="min-w-52 flex-1">
+            <h2 className="font-black text-cream-50">{t.settingsThemeTitle}</h2>
+            <p className="text-sm font-extrabold text-[var(--theme-accent)]">{character.name[lang]}</p>
+            <p className="mt-0.5 text-sm leading-relaxed text-cream-200/70">{t.settingsThemeDesc}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('characters')}
+            className="rounded-2xl border border-cream-100/20 bg-cream-100/5 px-5 py-3 text-sm font-extrabold text-cream-100 transition hover:bg-cream-100/10"
+          >
+            {t.changeCharacter}
+          </button>
         </div>
       </Panel>
 

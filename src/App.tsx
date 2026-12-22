@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Layout } from './components/Layout';
 import { HomeScreen } from './screens/HomeScreen';
 import { ModesScreen } from './screens/ModesScreen';
@@ -6,28 +6,39 @@ import { LocalSetupScreen } from './screens/LocalSetupScreen';
 import { HowToPlayScreen } from './screens/HowToPlayScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { CharactersScreen } from './screens/CharactersScreen';
 import { TRANSLATIONS } from './i18n/translations';
+import {
+  CHARACTERS,
+  getCharacterById,
+  isUnlockedByWilaya,
+} from './data/characters';
+import { buildTheme, themeCssVars } from './lib/theme';
 import {
   clearAllLocalData,
   loadLocalConfig,
   loadProfile,
+  loadSelection,
   loadSettings,
   saveLocalConfig,
   saveProfile,
+  saveSelection,
   saveSettings,
 } from './lib/storage';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
+  DEFAULT_SELECTION,
   DEFAULT_SETTINGS,
   defaultLocalConfig,
   type AppSettings,
   type LocalMatchConfig,
   type PlayerProfile,
   type ScreenId,
+  type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters'];
 
 function screenFromHash(): ScreenId {
   const raw = window.location.hash.replace(/^#\/?/, '') as ScreenId;
@@ -35,17 +46,34 @@ function screenFromHash(): ScreenId {
 }
 
 /**
- * LUDO DZ — Phase 1 application shell.
- * Arabic is the default language (RTL). Settings, profile and the local
- * match setup persist in LocalStorage. The playable engine arrives in Phase 2.
+ * LUDO DZ — application shell.
+ * Phase 1: Arabic-first RTL screens, settings/profile/local setup persistence.
+ * Phase 2: character selection + dynamic theme engine (CSS variables applied
+ *          at the root; preview themes never overwrite the saved selection).
  */
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [profile, setProfile] = useState<PlayerProfile>(() => loadProfile());
   const [localConfig, setLocalConfig] = useState<LocalMatchConfig>(() => loadLocalConfig());
+  const [selection, setSelection] = useState<SelectionState>(() => loadSelection());
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [screen, setScreen] = useState<ScreenId>(() => screenFromHash());
 
   const t = TRANSLATIONS[settings.lang];
+  const lang = settings.lang;
+
+  const selectedCharacter = getCharacterById(selection.characterId);
+  const activeCharacter = previewId ? getCharacterById(previewId) : selectedCharacter;
+  const theme = useMemo(() => buildTheme(activeCharacter), [activeCharacter]);
+
+  /** Characters unlocked permanently (stored) or by the profile wilaya (computed). */
+  const effectiveUnlocked = useMemo(() => {
+    const ids = new Set(selection.unlockedIds);
+    for (const c of CHARACTERS) {
+      if (isUnlockedByWilaya(c, profile.wilaya)) ids.add(c.id);
+    }
+    return [...ids];
+  }, [selection.unlockedIds, profile.wilaya]);
 
   /* Hash routing (works from file previews, dev servers and static hosting) */
   useEffect(() => {
@@ -78,38 +106,112 @@ export default function App() {
     saveProfile(profile);
   }, [profile]);
 
+  useEffect(() => {
+    saveSelection(selection);
+  }, [selection]);
+
+  /* Permanently unlock characters whose home wilaya matches the profile. */
+  useEffect(() => {
+    const newly = CHARACTERS.filter(
+      (c) => isUnlockedByWilaya(c, profile.wilaya) && !selection.unlockedIds.includes(c.id),
+    );
+    if (newly.length > 0) {
+      setSelection((prev) => ({
+        ...prev,
+        unlockedIds: [...new Set([...prev.unlockedIds, ...newly.map((c) => c.id)])],
+      }));
+    }
+  }, [profile.wilaya, selection.unlockedIds]);
+
   const handleLocalConfig = useCallback((c: LocalMatchConfig) => {
     setLocalConfig(c);
     saveLocalConfig(c);
   }, []);
+
+  const handleSelectCharacter = useCallback(
+    (id: string) => {
+      if (!effectiveUnlocked.includes(id)) return;
+      setSelection((prev) => ({
+        characterId: id,
+        unlockedIds: prev.unlockedIds.includes(id) ? prev.unlockedIds : [...prev.unlockedIds, id],
+      }));
+    },
+    [effectiveUnlocked],
+  );
 
   const resetAll = useCallback(() => {
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
     setLocalConfig(defaultLocalConfig(4));
     setSettings(DEFAULT_SETTINGS);
+    setSelection({ ...DEFAULT_SELECTION, unlockedIds: [] });
+    setPreviewId(null);
   }, []);
 
+  const previewLabel = previewId
+    ? `${t.previewBannerPrefix} · ${activeCharacter.name[lang]}`
+    : null;
+
   return (
-    <Layout
-      screen={screen}
-      onNavigate={navigate}
-      t={t}
-      profileName={profile.name}
-      profileColor={profile.favoriteColor}
-    >
-      {screen === 'home' && <HomeScreen t={t} onNavigate={navigate} />}
-      {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} />}
-      {screen === 'setup' && (
-        <LocalSetupScreen t={t} config={localConfig} onConfigChange={handleLocalConfig} onNavigate={navigate} />
-      )}
-      {screen === 'howto' && <HowToPlayScreen t={t} onNavigate={navigate} />}
-      {screen === 'settings' && (
-        <SettingsScreen t={t} settings={settings} onChange={setSettings} onResetAll={resetAll} onNavigate={navigate} />
-      )}
-      {screen === 'profile' && (
-        <ProfileScreen t={t} profile={profile} onSave={setProfile} onNavigate={navigate} />
-      )}
-    </Layout>
+    <div style={themeCssVars(theme)} className="min-h-dvh">
+      <Layout
+        screen={screen}
+        onNavigate={navigate}
+        t={t}
+        profileName={profile.name}
+        profileColor={profile.favoriteColor}
+        patternClass={theme.patternClass}
+        previewLabel={previewLabel}
+        onExitPreview={() => setPreviewId(null)}
+      >
+        {screen === 'home' && (
+          <HomeScreen t={t} lang={lang} character={selectedCharacter} onNavigate={navigate} />
+        )}
+        {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} />}
+        {screen === 'characters' && (
+          <CharactersScreen
+            t={t}
+            lang={lang}
+            selectedId={selection.characterId}
+            unlockedIds={effectiveUnlocked}
+            onSelect={handleSelectCharacter}
+            onPreview={setPreviewId}
+            onNavigate={navigate}
+          />
+        )}
+        {screen === 'setup' && (
+          <LocalSetupScreen
+            t={t}
+            lang={lang}
+            hostCharacter={selectedCharacter}
+            config={localConfig}
+            onConfigChange={handleLocalConfig}
+            onNavigate={navigate}
+          />
+        )}
+        {screen === 'howto' && <HowToPlayScreen t={t} onNavigate={navigate} />}
+        {screen === 'settings' && (
+          <SettingsScreen
+            t={t}
+            lang={lang}
+            character={selectedCharacter}
+            settings={settings}
+            onChange={setSettings}
+            onResetAll={resetAll}
+            onNavigate={navigate}
+          />
+        )}
+        {screen === 'profile' && (
+          <ProfileScreen
+            t={t}
+            lang={lang}
+            character={selectedCharacter}
+            profile={profile}
+            onSave={setProfile}
+            onNavigate={navigate}
+          />
+        )}
+      </Layout>
+    </div>
   );
 }

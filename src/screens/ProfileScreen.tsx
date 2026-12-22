@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import { WILAYAS } from '../data/wilayas';
-import { PLAYER_COLOR_ORDER, type PlayerColor, type PlayerProfile, type ScreenId } from '../lib/types';
+import { PLAYER_COLOR_ORDER, type Lang, type PlayerColor, type PlayerProfile, type ScreenId } from '../lib/types';
+import { getCharacterById, type GameCharacter } from '../data/characters';
+import { getEnvironment } from '../data/environments';
+import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
 import { GoldButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
 import { cn } from '../lib/cn';
@@ -23,11 +26,15 @@ const inputCls =
 
 export function ProfileScreen({
   t,
+  lang = 'ar',
+  character = getCharacterById('fares-alger'),
   profile,
   onSave,
   onNavigate,
 }: {
   t: Translations;
+  lang?: Lang;
+  character?: GameCharacter;
   profile: PlayerProfile;
   onSave: (p: PlayerProfile) => void;
   onNavigate: (s: ScreenId) => void;
@@ -175,6 +182,27 @@ export function ProfileScreen({
             ))}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-cream-200/70">{t.statsEmptyNote}</p>
+
+          {/* Phase 2: selected character presented on the profile */}
+          <div className="mt-5 flex items-center gap-3 border-t border-cream-100/10 pt-5">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-[var(--theme-line)] shadow-dz-pop">
+              <CharacterArt character={character} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-black tracking-wide text-[var(--theme-accent)]">{t.currentCharacterTitle}</p>
+              <p className="truncate font-black text-cream-50">{character.name[lang]}</p>
+              <p className="truncate text-[13px] font-semibold text-cream-200/65">
+                {getEnvironment(character.envId).name[lang]}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('characters')}
+              className="shrink-0 rounded-xl border border-cream-100/20 bg-cream-100/5 px-3.5 py-2 text-[13px] font-extrabold text-cream-100 transition hover:bg-cream-100/10"
+            >
+              {t.changeCharacter}
+            </button>
+          </div>
         </Panel>
       </div>
     </div>

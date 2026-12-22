@@ -1,7 +1,11 @@
 import type { Translations } from '../i18n/translations';
 import { getModes } from '../lib/modes';
-import type { ScreenId } from '../lib/types';
+import type { Lang, ScreenId } from '../lib/types';
+import { getCharacterById, type GameCharacter } from '../data/characters';
+import { getEnvironment } from '../data/environments';
 import { BoardPreview } from '../components/BoardPreview';
+import { CharacterArt } from '../components/CharacterArt';
+import { EnvironmentArt } from '../components/EnvironmentArt';
 import { DzFlagStrip } from '../components/BrandLogo';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, GhostButton, Panel } from '../components/ui';
@@ -15,11 +19,16 @@ function HeroDice({ className }: { className?: string }) {
   ];
   return (
     <div
-      className={cn('animate-dice-tumble relative rounded-[1.4rem] bg-gradient-to-br from-cream-50 to-cream-200 shadow-dz-glow', className)}
+      className={cn('animate-dice-tumble relative rounded-[1.4rem] shadow-dz-glow', className)}
+      style={{ background: 'var(--theme-dice-bg, #FFFDF6)' }}
       aria-hidden="true"
     >
       {dots.map((pos) => (
-        <span key={pos} className={`absolute h-3.5 w-3.5 rounded-full bg-dzred-500 shadow-inner ${pos}`} />
+        <span
+          key={pos}
+          className={`absolute h-3.5 w-3.5 rounded-full shadow-inner ${pos}`}
+          style={{ background: 'var(--theme-dice-dot, #D21034)' }}
+        />
       ))}
     </div>
   );
@@ -27,9 +36,13 @@ function HeroDice({ className }: { className?: string }) {
 
 export function HomeScreen({
   t,
+  lang = 'ar',
+  character = getCharacterById('fares-alger'),
   onNavigate,
 }: {
   t: Translations;
+  lang?: Lang;
+  character?: GameCharacter;
   onNavigate: (s: ScreenId) => void;
 }) {
   const modes = getModes(t);
@@ -168,6 +181,35 @@ export function HomeScreen({
           </Panel>
         ))}
       </section>
+
+      {/* ---------------- Current character (Phase 2) ---------------- */}
+      <Panel className="animate-fade-up overflow-hidden p-5 sm:p-6">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center">
+          <div className="flex items-center gap-4">
+            <div className="h-28 w-28 shrink-0 overflow-hidden rounded-full shadow-dz-pop">
+              <CharacterArt character={character} />
+            </div>
+            <div>
+              <Badge tone="gold">
+                <Icon name="sparkles" className="h-3.5 w-3.5" />
+                {t.currentCharacterTitle}
+              </Badge>
+              <h2 className="mt-2 text-2xl font-black text-cream-50">{character.name[lang]}</h2>
+              <p className="text-sm font-bold text-[var(--theme-accent)]">
+                {getEnvironment(character.envId).name[lang]} · {character.wilayaLabel[lang]}
+              </p>
+              <p className="mt-1.5 max-w-md text-sm leading-relaxed text-cream-200/75">{character.personality[lang]}</p>
+            </div>
+          </div>
+          <div className="relative h-32 flex-1 overflow-hidden rounded-2xl border border-cream-100/12 max-md:order-3 md:min-w-52">
+            <EnvironmentArt envId={character.envId} />
+          </div>
+          <GoldButton onClick={() => onNavigate('characters')} className="shrink-0 max-md:order-2">
+            <Icon name="sparkles" className="h-5 w-5" />
+            {t.chooseCharacterCta}
+          </GoldButton>
+        </div>
+      </Panel>
 
       {/* ---------------- Phase 1 status ---------------- */}
       <Panel className="border-gold-400/25 bg-gradient-to-l from-night-800/90 to-night-850/80 p-6 sm:p-7">

@@ -6,7 +6,7 @@ export function Panel({ children, className }: { children: ReactNode; className?
   return (
     <section
       className={cn(
-        'rounded-3xl border border-cream-100/10 bg-night-850/80 shadow-dz-card backdrop-blur',
+        'dz-surface rounded-3xl border shadow-dz-card backdrop-blur',
         className,
       )}
     >
@@ -22,7 +22,7 @@ export function PrimaryButton({ className, children, ...rest }: BtnProps) {
     <button
       {...rest}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-dz-400 to-dz-600 px-6 py-3.5',
+        'dz-btn-primary inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5',
         'text-base font-extrabold text-white shadow-dz-pop transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:saturate-50',
         className,
       )}
@@ -37,8 +37,8 @@ export function GoldButton({ className, children, ...rest }: BtnProps) {
     <button
       {...rest}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-gold-400 to-gold-600 px-6 py-3.5',
-        'text-base font-black text-night-900 shadow-dz-glow transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
+        'dz-btn-accent inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5',
+        'text-base font-black transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
     >
@@ -95,7 +95,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         'relative h-8 w-14 shrink-0 rounded-full border transition-colors',
-        checked ? 'border-dz-300 bg-dz-500' : 'border-cream-100/25 bg-night-800',
+        checked ? 'dz-btn-primary border-transparent' : 'border-cream-100/25 bg-night-800',
       )}
     >
       <span
@@ -135,7 +135,7 @@ export function ScreenHeader({
         </button>
       ) : null}
       <div className="flex items-start gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-dz-400 to-dz-600 text-white shadow-dz-pop">
+        <span className="dz-btn-primary grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-white shadow-dz-pop">
           {icon}
         </span>
         <div>
