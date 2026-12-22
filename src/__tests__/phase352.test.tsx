@@ -128,12 +128,13 @@ describe('Phase 3.5A.2 GameScreen direct play', () => {
     // status now points at the board itself
     expect(screen.getByText(ar.tapTokenToMove)).not.toBeNull();
 
-    // dice lives in the board dock, not in the sidebar
-    const dock = container.querySelector('[data-dice-dock]');
-    expect(dock).not.toBeNull();
-    expect(dock!.closest('.ludo-board-cell')).not.toBeNull();
-    expect(container.querySelector('.ludo-sidebar-scroll')!.querySelector('[data-dice-dock]')).toBeNull();
-    expect(dock!.querySelector('[aria-label^="النرد"]')).not.toBeNull();
+    // dice sits in the middle of the board, not in the sidebar
+    const center = container.querySelector('[data-dice-center]');
+    expect(center).not.toBeNull();
+    expect(center!.closest('.ludo-board-cell')).not.toBeNull();
+    expect(center!.closest('.ludo-board-square')).not.toBeNull();
+    expect(container.querySelector('.ludo-sidebar-scroll')!.querySelector('[data-dice-center]')).toBeNull();
+    expect(center!.querySelector('[aria-label^="النرد"]')).not.toBeNull();
 
     // tap the glowing board token -> engine moves it 10 -> 12 and persists
     const tokenBtn = screen.getByRole('button', { name: `${ar.tokenLabel} 1` });

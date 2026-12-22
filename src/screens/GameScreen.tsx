@@ -349,6 +349,7 @@ export function GameScreen({
               {renderIdentityChip(identitySlots[0])}
               {renderIdentityChip(identitySlots[1])}
             </div>
+            <div className="ludo-board-square">
             <LudoBoard
               state={state}
               selectedTokenIndex={game.selectedToken}
@@ -357,24 +358,8 @@ export function GameScreen({
               tokenLabel={t.tokenLabel}
               onTokenClick={(_color, tokenIndex) => void game.moveDirectly(tokenIndex)}
             />
-            <div className="ludo-board-legend mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="star" className="h-4 w-4 text-gold-500" />
-                {t.legendSafe}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-gold-500" />
-                {t.legendMove}
-              </span>
-            </div>
-            <div className="ludo-board-idrow" dir="ltr">
-              {renderIdentityChip(identitySlots[2])}
-              {renderIdentityChip(identitySlots[3])}
-            </div>
-            </div>
-            <div className="ludo-board-dice-dock" data-dice-dock>
+            <div className="ludo-board-dice-center" data-dice-center>
               <div
-                className="shrink-0"
                 style={
                   {
                     '--theme-dice-bg': activeTheme.diceBg,
@@ -391,15 +376,22 @@ export function GameScreen({
                   onClick={game.canRoll ? game.roll : undefined}
                 />
               </div>
-              <div className="ludo-dice-dock-text">
-                <p className="text-sm font-extrabold text-cream-50">
-                  {t.diceLabel}:{' '}
-                  <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
-                </p>
-                <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/60">
-                  {t.diceDragHint}
-                </p>
-              </div>
+            </div>
+            </div>
+            <div className="ludo-board-legend mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-1 text-[13px] font-bold text-cream-200/70">
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="star" className="h-4 w-4 text-gold-500" />
+                {t.legendSafe}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-gold-500" />
+                {t.legendMove}
+              </span>
+            </div>
+            <div className="ludo-board-idrow" dir="ltr">
+              {renderIdentityChip(identitySlots[2])}
+              {renderIdentityChip(identitySlots[3])}
+            </div>
             </div>
             </div>
           </Panel>
@@ -412,6 +404,13 @@ export function GameScreen({
                   {t[game.messageKey]}
                 </p>
               ) : null}
+              <p className="mt-3 text-sm font-bold text-cream-200/80">
+                {t.diceLabel}:{' '}
+                <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
+              </p>
+              <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/55">
+                {t.diceDragHint}
+              </p>
             </Panel>
           </div>
         </div>

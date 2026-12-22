@@ -28,11 +28,11 @@ export type BoardFitKind = 'portrait' | 'landscape' | 'desktop';
 
 /** Vertical chrome (headers/nav/padding) reserved above/below the board. */
 export const BOARD_CHROME_PX: Record<BoardFitKind, number> = {
-  // Portrait (Phase 3.5A.2): frame offset + in-game header + identity
-  // rows + dice dock + panel padding + legend + sidebar slice. App
-  // navigation is hidden during a match; CSS uses 472px on tall
-  // portrait and this 364px value on short portrait (<=700px tall).
-  portrait: 364,
+  // Portrait (Phase 3.5A.2c): frame offset + in-game header + identity
+  // rows + panel padding + legend + sidebar slice. The dice now sits
+  // in the board centre (no dock height). CSS uses 356px on tall
+  // portrait and this 278px value on short portrait (<=700px tall).
+  portrait: 278,
   // Phone landscape (very short viewports; frame min-height applies).
   // Taller landscape/desktop viewports reserve 282px in CSS instead.
   landscape: 190,

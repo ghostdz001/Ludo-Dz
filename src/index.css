@@ -278,9 +278,9 @@ body.ludo-locked {
    slice. Mirrors BOARD_CHROME_PX in src/lib/responsive.ts (taller
    landscape uses the desktop 282px value; phone landscape relies on
    the frame's 340px min-height on very short viewports). */
-.ludo-board-fit { width: min(100%, calc(100vh - 472px)); width: min(100%, calc(100dvh - 472px)); }
+.ludo-board-fit { width: min(100%, calc(100vh - 356px)); width: min(100%, calc(100dvh - 356px)); }
 @media (orientation: portrait) and (max-height: 700px) {
-  .ludo-board-fit { width: min(100%, calc(100vh - 364px)); width: min(100%, calc(100dvh - 364px)); }
+  .ludo-board-fit { width: min(100%, calc(100vh - 278px)); width: min(100%, calc(100dvh - 278px)); }
 }
 @media (orientation: landscape) {
   .ludo-board-fit { width: min(100%, calc(100vh - 282px)); width: min(100%, calc(100dvh - 282px)); }
@@ -380,25 +380,30 @@ body.ludo-locked {
   .ludo-theme-backdrop { animation: none; }
 }
 
-/* Phase 3.5A.2 — dice docked into the board composition, slim sidebar */
+
+/* Phase 3.5A.2c — dice in the middle of the board */
 .ludo-board-main { margin-inline: auto; }
-.ludo-board-dice-dock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  align-self: center;
+.ludo-board-square { position: relative; width: 100%; }
+.ludo-board-dice-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 19%;
+  min-width: 44px;
+  max-width: 104px;
+  z-index: 20;
+  pointer-events: none;
 }
-.ludo-dice-dock-text { text-align: start; min-width: 0; }
-@media (orientation: landscape) {
-  .ludo-board-stage { flex-direction: row; align-items: center; justify-content: center; }
-  .ludo-board-main { margin-inline: 0; flex: none; }
-  .ludo-board-dice-dock { flex-direction: column; flex: none; width: 124px; gap: 8px; }
-  .ludo-dice-dock-text { text-align: center; }
+.ludo-board-dice-center .ludo-dice {
+  pointer-events: auto;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
 }
-@media (max-height: 640px) {
-  .ludo-dice { width: 80px !important; height: 80px !important; }
-}
+.ludo-board-dice-center .ludo-dice-face { border-radius: 22%; }
+.ludo-board-dice-center .ludo-dice-face > span:first-child { border-radius: 22%; }
+.ludo-dice:focus-visible { outline: 3px solid #FFC857; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .ludo-dice-face { animation: none !important; }
 }
