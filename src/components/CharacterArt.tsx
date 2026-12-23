@@ -69,12 +69,29 @@ function EnvMotif({ envId, mid, near }: { envId: string; mid: string; near: stri
           <polygon points="134,116 142,104 150,116 142,112" fill="#FFF6E5" />
         </g>
       );
+    case 'annaba':
+      return (
+        <g fill="none" stroke={near} strokeWidth={5} strokeLinecap="round" opacity={0.55}>
+          <path d="M6 152 q13 -11 26 0 t26 0 t26 0 t26 0" />
+          <path d="M16 172 q13 -11 26 0 t26 0 t26 0" />
+          <polygon points="150,92 176,124 140,124" fill={mid} stroke="none" opacity={0.85} />
+        </g>
+      );
+    case 'aures':
+      return (
+        <g fill={near} opacity={0.55}>
+          <polygon points="4,178 64,104 124,178" />
+          <polygon points="84,178 138,118 192,178" opacity={0.8} />
+          <polygon points="56,116 64,104 72,116 64,112" fill="#FFF6E5" />
+          <polygon points="130,130 138,118 146,130 138,126" fill="#FFF6E5" />
+        </g>
+      );
     default:
       return null;
   }
 }
 
-/** The 13 unique signature accessories (one per character). */
+/** The 15 unique signature accessories (one per character). */
 function Accessory({ character }: { character: GameCharacter }) {
   const p = character.palette;
   const gold = '#FFC857';
@@ -195,6 +212,29 @@ function Accessory({ character }: { character: GameCharacter }) {
           <circle cx={149} cy={158} r={4.6} fill="#3E5E2E" stroke="#2C471E" strokeWidth={1.2} />
           <circle cx={156} cy={149} r={4.2} fill="#4E7A3A" stroke="#2C471E" strokeWidth={1.2} />
           <circle cx={153} cy={168} r={4} fill="#3E5E2E" stroke="#2C471E" strokeWidth={1.2} />
+        </g>
+      );
+    case 'coral-branch':
+      return (
+        <g strokeLinecap="round">
+          <path d="M142 182 Q146 164 152 150" fill="none" stroke="#C73E2A" strokeWidth={4.5} />
+          <path d="M147 164 Q138 156 134 146" fill="none" stroke="#E2543E" strokeWidth={3.6} />
+          <path d="M150 154 Q158 148 160 138" fill="none" stroke="#E2543E" strokeWidth={3.6} />
+          <path d="M145 172 Q154 170 160 162" fill="none" stroke="#C73E2A" strokeWidth={3.2} />
+          <circle cx={134} cy={144} r={3.4} fill="#FF8A5B" />
+          <circle cx={152} cy={148} r={3.8} fill="#FF8A5B" />
+          <circle cx={161} cy={136} r={3.2} fill="#FF8A5B" />
+          <circle cx={161} cy={160} r={3.2} fill="#FF8A5B" />
+          <circle cx={153} cy={136} r={3} fill="#FFB08A" />
+        </g>
+      );
+    case 'cedar-sprig':
+      return (
+        <g strokeLinecap="round">
+          <path d="M141 182 Q149 160 155 136" fill="none" stroke="#2E6B34" strokeWidth={3.6} />
+          <path d="M146 168 L136 162 M150 158 L160 152 M153 148 L144 141" stroke="#3E7A3A" strokeWidth={2.6} fill="none" />
+          <ellipse cx={156} cy={130} rx={5} ry={8.5} fill="#6B4A2A" stroke="#4A3016" strokeWidth={1.4} transform="rotate(14 156 130)" />
+          <path d="M152 126 Q156 122 160 126" fill="none" stroke="#8A6A42" strokeWidth={1.6} />
         </g>
       );
     default:

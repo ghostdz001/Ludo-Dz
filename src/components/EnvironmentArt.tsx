@@ -2,7 +2,7 @@ import { getEnvironment, type EnvironmentId } from '../data/environments';
 import { cn } from '../lib/cn';
 
 /**
- * Original flat SVG scenes for the six Algerian environments (Phase 2).
+ * Original flat SVG scenes for the Algerian environments (Phase 2 + 3.6B).
  * Pure inline SVG — no external images.
  */
 export function EnvironmentArt({ envId, className }: { envId: EnvironmentId; className?: string }) {
@@ -22,6 +22,8 @@ export function EnvironmentArt({ envId, className }: { envId: EnvironmentId; cla
       {envId === 'oran' && <Oran s={s} />}
       {envId === 'tlemcen' && <Tlemcen s={s} />}
       {envId === 'kabylie' && <Kabylie s={s} />}
+      {envId === 'annaba' && <Annaba s={s} />}
+      {envId === 'aures' && <Aures s={s} />}
     </svg>
   );
 }
@@ -157,6 +159,78 @@ function Tlemcen({ s }: { s: Scene }) {
       </g>
       <rect x={52} y={150} width={296} height={10} fill={s.accent} opacity={0.8} />
       <path d="M0 180 L400 180 L400 168 L0 168 Z" fill={s.near} />
+    </g>
+  );
+}
+
+function Annaba({ s }: { s: Scene }) {
+  return (
+    <g>
+      <Sun s={s} cx={322} cy={40} r={19} />
+      {/* distant headland */}
+      <polygon points="230,108 310,84 400,100 400,140 230,140" fill={s.far} opacity={0.85} />
+      {/* cliff with the white coastal town */}
+      <polygon points="0,96 128,78 168,118 150,180 0,180" fill={s.near} />
+      <g fill="#FFF6E5">
+        <rect x={18} y={86} width={30} height={18} rx={3} />
+        <rect x={54} y={76} width={26} height={20} rx={3} />
+        <rect x={86} y={82} width={32} height={18} rx={3} />
+        <rect x={40} y={100} width={24} height={15} rx={3} />
+        <rect x={96} y={96} width={26} height={16} rx={3} />
+      </g>
+      <polygon points="54,76 67,64 80,76" fill={s.near} />
+      {/* lighthouse on the point */}
+      <rect x={136} y={88} width={10} height={34} fill="#FFF6E5" />
+      <polygon points="134,88 148,88 141,78" fill={s.accent} />
+      {/* sea */}
+      <rect x={150} y={132} width={250} height={48} fill={s.mid} />
+      <g stroke="#FFF6E5" strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.75}>
+        <path d="M168 146 q12 -9 24 0 t24 0 t24 0 t24 0" />
+        <path d="M196 162 q12 -9 24 0 t24 0 t24 0" />
+        <path d="M282 152 q12 -9 24 0 t24 0 t24 0" />
+      </g>
+      {/* coral accents glinting on the rocks */}
+      <g fill={s.accent}>
+        <circle cx={36} cy={150} r={5} />
+        <circle cx={52} cy={158} r={4} />
+        <circle cx={120} cy={146} r={4.5} />
+        <circle cx={136} cy={160} r={3.5} />
+      </g>
+      {/* sailboat */}
+      <g>
+        <polygon points="302,118 302,96 318,116" fill="#FFF6E5" />
+        <path d="M292 122 L326 122 L320 130 L298 130 Z" fill={s.near} />
+      </g>
+    </g>
+  );
+}
+
+function Aures({ s }: { s: Scene }) {
+  return (
+    <g>
+      <Sun s={s} cx={78} cy={40} r={18} />
+      <polygon points="0,128 90,52 180,128 270,60 360,124 400,104 400,180 0,180" fill={s.far} />
+      <polygon points="0,150 120,84 230,146 320,92 400,138 400,180 0,180" fill={s.mid} opacity={0.95} />
+      <polygon points="0,166 150,118 280,158 400,128 400,180 0,180" fill={s.near} />
+      {/* snow caps */}
+      <polygon points="76,66 90,52 104,66 90,60" fill="#FFF6E5" />
+      <polygon points="256,74 270,60 284,74 270,68" fill="#FFF6E5" />
+      {/* cedar silhouettes on the near ridge */}
+      <g fill={s.skyTop} opacity={0.85}>
+        <polygon points="52,158 64,124 76,158" />
+        <polygon points="196,164 206,136 216,164" />
+        <polygon points="330,158 338,134 346,158" />
+      </g>
+      {/* stone kasbah village clinging to the slope */}
+      <g fill={s.accent} opacity={0.9}>
+        <rect x={292} y={134} width={26} height={18} rx={2} />
+        <rect x={322} y={142} width={22} height={15} rx={2} />
+        <rect x={306} y={148} width={20} height={14} rx={2} />
+      </g>
+      <g fill="#FFF6E5" opacity={0.85}>
+        <polygon points="292,134 305,124 318,134" />
+        <polygon points="322,142 333,133 344,142" />
+      </g>
     </g>
   );
 }

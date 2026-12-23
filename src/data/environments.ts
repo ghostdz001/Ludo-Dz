@@ -1,6 +1,8 @@
 import type { Lang } from '../lib/types';
 
-export type EnvironmentId = 'algiers' | 'constantine' | 'sahara' | 'oran' | 'tlemcen' | 'kabylie';
+export type EnvironmentId =
+  | 'algiers' | 'constantine' | 'sahara' | 'oran' | 'tlemcen' | 'kabylie'
+  | 'annaba' | 'aures';
 
 export interface Environment {
   id: EnvironmentId;
@@ -20,7 +22,7 @@ export interface Environment {
   };
 }
 
-/** The six original Algerian environment themes (Phase 2). */
+/** The eight Algerian environment themes (Phase 2 + 3.6B). */
 export const ENVIRONMENTS: Environment[] = [
   {
     id: 'algiers',
@@ -87,6 +89,28 @@ export const ENVIRONMENTS: Environment[] = [
     },
     patternClass: 'dz-pattern-kabylie',
     scene: { skyTop: '#0A2E22', skyBottom: '#1B6B4A', sun: '#FFF1B8', far: '#4E9A6E', mid: '#2E7D52', near: '#17452E', accent: '#E63B4E' },
+  },
+  {
+    id: 'annaba',
+    name: { ar: 'عنابة — الكورنيش والمرجان', fr: 'Annaba — la corniche et le corail', en: 'Annaba — The Corniche & Coral' },
+    desc: {
+      ar: 'جرف أبيض يطل على البحر، أمواج تداعب الصخور، ومرجان أحمر يختبئ في الأعماق.',
+      fr: 'Une falaise blanche face à la mer, des vagues qui caressent les rochers et du corail rouge caché dans les profondeurs.',
+      en: 'A white cliff overlooking the sea, waves caressing the rocks, and red coral hiding in the depths.',
+    },
+    patternClass: 'dz-pattern-annaba',
+    scene: { skyTop: '#062A45', skyBottom: '#0E6E8C', sun: '#FFE3A3', far: '#3FA7B8', mid: '#17789E', near: '#0B4F6E', accent: '#E2543E' },
+  },
+  {
+    id: 'aures',
+    name: { ar: 'الأوراس — قمم الأرز', fr: 'Aurès — sommets de cèdre', en: 'Aurès — Cedar Peaks' },
+    desc: {
+      ar: 'جبال شامخة مكسوة بغابات الأرز، وقرى حجرية تتشبث بالسفوح منذ قرون.',
+      fr: 'Des montagnes majestueuses couvertes de forêts de cèdres, et des villages de pierre accrochés aux pentes depuis des siècles.',
+      en: 'Towering mountains cloaked in cedar forests, and stone villages clinging to the slopes for centuries.',
+    },
+    patternClass: 'dz-pattern-aures',
+    scene: { skyTop: '#0A2E22', skyBottom: '#14532D', sun: '#FFD98A', far: '#5E9150', mid: '#2E6B34', near: '#173F1E', accent: '#C99327' },
   },
 ];
 

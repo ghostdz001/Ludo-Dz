@@ -65,9 +65,9 @@ describe('Phase 2 character data validity', () => {
 });
 
 describe('Phase 2 environments', () => {
-  it('defines the six Algerian environments with unique ids and patterns', () => {
-    expect(ENVIRONMENTS).toHaveLength(6);
-    expect(new Set(ENVIRONMENTS.map((e) => e.id)).size).toBe(6);
+  it('defines the eight Algerian environments with unique ids and patterns', () => {
+    expect(ENVIRONMENTS).toHaveLength(8);
+    expect(new Set(ENVIRONMENTS.map((e) => e.id)).size).toBe(8);
     for (const e of ENVIRONMENTS) {
       expect(e.patternClass).toMatch(/^dz-pattern-/);
       for (const v of Object.values(e.scene)) expect(v).toMatch(HEX);

@@ -14,6 +14,9 @@ import {
 } from '../lib/achievements';
 import { DEFAULT_STATS, type MatchStats } from '../lib/types';
 import type { MatchResult } from '../game/types';
+import { CHARACTERS, getCharacterById } from '../data/characters';
+import { ENVIRONMENTS } from '../data/environments';
+import { WILAYAS } from '../data/wilayas';
 
 const STATS_KEY = 'ludo-dz:stats:v1';
 const ACH_KEY = 'ludo-dz:achievements:v1';
@@ -176,5 +179,46 @@ describe('Phase 3.6A — achievements evaluation', () => {
 
     localStorage.setItem(ACH_KEY, JSON.stringify({ not: 'an array' }));
     expect(loadAchievements()).toEqual([]);
+  });
+});
+
+
+describe('Phase 3.6B — new content (Annaba & Aurès)', () => {
+  it('adds the annaba and aures environments with their own pattern classes', () => {
+    const ids = ENVIRONMENTS.map((e) => e.id);
+    expect(ids).toContain('annaba');
+    expect(ids).toContain('aures');
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const env of ENVIRONMENTS) {
+      expect(env.patternClass).toMatch(/^dz-pattern-/);
+      for (const lang of ['ar', 'fr', 'en'] as const) {
+        expect(env.name[lang].trim(), `${env.id}.name.${lang}`).not.toBe('');
+        expect(env.desc[lang].trim(), `${env.id}.desc.${lang}`).not.toBe('');
+      }
+    }
+  });
+
+  it('adds guardian-corniche and daughter-aures with resolvable references', () => {
+    const corniche = getCharacterById('guardian-corniche');
+    const aures = getCharacterById('daughter-aures');
+    expect(corniche.envId).toBe('annaba');
+    expect(aures.envId).toBe('aures');
+    expect(corniche.homeWilaya).toBe('عنابة');
+    expect(aures.homeWilaya).toBe('باتنة');
+    for (const c of [corniche, aures]) {
+      expect(ENVIRONMENTS.some((e) => e.id === c.envId)).toBe(true);
+      expect(WILAYAS).toContain(c.homeWilaya);
+      for (const lang of ['ar', 'fr', 'en'] as const) {
+        expect(c.name[lang].trim()).not.toBe('');
+        expect(c.desc[lang].trim()).not.toBe('');
+        expect(c.personality[lang].trim()).not.toBe('');
+      }
+    }
+  });
+
+  it('keeps every character accessory unique across the roster', () => {
+    const accessories = CHARACTERS.map((c) => c.accessory);
+    expect(new Set(accessories).size).toBe(accessories.length);
+    expect(CHARACTERS.length).toBeGreaterThanOrEqual(15);
   });
 });
