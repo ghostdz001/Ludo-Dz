@@ -121,6 +121,33 @@ export function SettingsScreen({
           <SettingRow title={t.musicLabel} desc={t.musicDesc} checked={settings.music} onToggle={(v) => patch({ music: v })} />
           <SettingRow title={t.hapticsLabel} desc={t.hapticsDesc} checked={settings.haptics} onToggle={(v) => patch({ haptics: v })} />
           <SettingRow title={t.motionLabel} desc={t.motionDesc} checked={settings.reducedMotion} onToggle={(v) => patch({ reducedMotion: v })} />
+          <div className="py-4">
+            <p className="font-black text-cream-50">{t.speedLabel}</p>
+            <p className="mt-0.5 text-sm leading-relaxed text-cream-200/60">{t.speedDesc}</p>
+            <div
+              className="mt-3 grid grid-cols-3 gap-1 rounded-2xl bg-night-950/60 p-1"
+              role="radiogroup"
+              aria-label={t.speedLabel}
+            >
+              {(['slow', 'normal', 'fast'] as const).map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.gameSpeed === sp}
+                  onClick={() => patch({ gameSpeed: sp })}
+                  className={cn(
+                    'rounded-xl py-2.5 text-sm font-extrabold transition',
+                    settings.gameSpeed === sp
+                      ? 'bg-gradient-to-b from-gold-400 to-gold-600 text-night-900 shadow-dz-pop'
+                      : 'text-cream-200/75 hover:bg-cream-100/10 hover:text-cream-50',
+                  )}
+                >
+                  {sp === 'slow' ? t.speedSlow : sp === 'normal' ? t.speedNormal : t.speedFast}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </Panel>
 

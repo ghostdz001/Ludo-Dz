@@ -84,6 +84,7 @@ export function LudoBoard({
   selectedTokenIndex,
   animToken,
   captureFlashTrackIndex,
+  lastMovedToken,
   tokenLabel,
   onTokenClick,
   className,
@@ -92,6 +93,8 @@ export function LudoBoard({
   selectedTokenIndex: number | null;
   animToken: AnimToken | null;
   captureFlashTrackIndex: number | null;
+  /** Phase 3.5B: token moved last (gold dashed ring), any player. */
+  lastMovedToken?: { color: PlayerColor; tokenIndex: number } | null;
   tokenLabel: string;
   onTokenClick: (color: PlayerColor, tokenIndex: number) => void;
   className?: string;
@@ -230,11 +233,21 @@ export function LudoBoard({
       {captureFlashTrackIndex !== null ? (
         (() => {
           const [gx, gy] = TRACK[captureFlashTrackIndex];
+          const fx = gx * CELL + 20;
+          const fy = gy * CELL + 20;
           return (
-            <circle
-              cx={gx * CELL + 20} cy={gy * CELL + 20} r={27} fill="#D21034" opacity={0.3}
-              stroke="#D21034" strokeWidth={4} className="animate-pulse" pointerEvents="none"
-            />
+            <>
+              <circle
+                cx={fx} cy={fy} r={27} fill="#D21034" opacity={0.3}
+                stroke="#D21034" strokeWidth={4} className="animate-pulse" pointerEvents="none"
+              />
+              <g className="ludo-capture-burst" pointerEvents="none">
+                <polygon
+                  points={starPolygon(fx, fy, 30)}
+                  fill="#FFC857" opacity={0.9} stroke="#D21034" strokeWidth={2}
+                />
+              </g>
+            </>
           );
         })()
       ) : null}
@@ -253,6 +266,8 @@ export function LudoBoard({
         const hex = PLAYER_HEX[entry.color];
         const isMovable = entry.color === current.color && movable.has(entry.tokenIndex) && state.phase === 'move';
         const isSelected = isMovable && selectedTokenIndex === entry.tokenIndex;
+        const isLastMoved =
+          !!lastMovedToken && lastMovedToken.color === entry.color && lastMovedToken.tokenIndex === entry.tokenIndex;
         return (
           <g
             key={`${entry.color}-${entry.tokenIndex}`}
@@ -283,6 +298,12 @@ export function LudoBoard({
                 : undefined
             }
           >
+            {isLastMoved ? (
+              <circle
+                r={entry.r + 6} fill="none" stroke="#FFD23F" strokeWidth={4}
+                strokeDasharray="5 4" className="ludo-last-moved-ring" pointerEvents="none"
+              />
+            ) : null}
             {isMovable ? (
               <circle r={entry.r + 5} fill="none" stroke="#C99327" strokeWidth={isSelected ? 5 : 3.5} className="animate-pulse" />
             ) : null}

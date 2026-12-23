@@ -1,11 +1,13 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Translations } from '../i18n/translations';
-import type { Lang, PlayerColor } from '../lib/types';
+import type { GameSpeed, Lang, PlayerColor } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { finishedCount, legalMoves } from '../game/engine';
 import { useLudoGame } from '../game/useLudoGame';
+import { useWakeLock } from '../lib/wakeLock';
+import { WinConfetti } from '../components/WinConfetti';
 import type { GameState, MatchResult, PlayerConfigInput, PlayerState } from '../game/types';
 import { CharacterArt } from '../components/CharacterArt';
 import { Dice } from '../components/Dice';
@@ -94,6 +96,7 @@ export function GameScreen({
   sound,
   haptics,
   reducedMotion,
+  speed = 'normal',
   onSoundChange,
   onSaveGame,
   onFinish,
@@ -106,6 +109,8 @@ export function GameScreen({
   sound: boolean;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Phase 3.5B pacing forwarded to the game controller. */
+  speed?: GameSpeed;
   onSoundChange: (v: boolean) => void;
   onSaveGame: (state: GameState | null) => void;
   onFinish: (result: MatchResult) => void;
@@ -123,6 +128,7 @@ export function GameScreen({
     sound,
     haptics,
     reducedMotion,
+    speed,
     paused: paused || result !== null,
     onFinish: (res) => {
       setResult(res);
@@ -130,6 +136,9 @@ export function GameScreen({
     },
     onSave: onSaveGame,
   });
+
+  /* Phase 3.5B: keep the screen awake during a live match (until finished). */
+  useWakeLock(game.state.phase !== 'finished');
 
   const { state, current } = game;
   const moves = legalMoves(state);
@@ -274,7 +283,8 @@ export function GameScreen({
 
       {result && winner && winnerChar ? (
         /* ---------------- Winner screen ---------------- */
-        <Panel className="dz-pop-in mx-auto max-w-2xl p-6 text-center sm:p-8" >
+        <Panel className="dz-pop-in relative mx-auto max-w-2xl overflow-hidden p-6 text-center sm:p-8">
+          <WinConfetti active={!reducedMotion} />
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-[var(--theme-accent)] text-[var(--theme-accent-ink)] shadow-dz-glow">
             <Icon name="trophy" className="h-8 w-8" />
           </span>
@@ -355,6 +365,7 @@ export function GameScreen({
               selectedTokenIndex={game.selectedToken}
               animToken={game.animToken}
               captureFlashTrackIndex={game.captureFlash}
+              lastMovedToken={game.lastMoved}
               tokenLabel={t.tokenLabel}
               onTokenClick={(_color, tokenIndex) => void game.moveDirectly(tokenIndex)}
             />
@@ -431,6 +442,25 @@ export function GameScreen({
                 <span className="font-bold text-cream-100">{t.soundLabel}</span>
                 <Toggle checked={sound} onChange={onSoundChange} label={t.soundLabel} />
               </div>
+              <div className="flex items-center justify-between rounded-2xl border border-cream-100/12 bg-night-950/40 px-4 py-3">
+                <span className="font-bold text-cream-100">{t.fullscreenEnter}</span>
+                <GhostButton
+                  className="px-3 py-1.5 text-sm"
+                  onClick={() => {
+                    const doc = document;
+                    const el = doc.documentElement;
+                    if (doc.fullscreenElement) {
+                      void doc.exitFullscreen?.().catch(() => undefined);
+                    } else if (el.requestFullscreen) {
+                      void el.requestFullscreen().catch(() => undefined);
+                    }
+                  }}
+                >
+                  <Icon name="maximize" className="h-4 w-4" />
+                  {t.fullscreenEnter}
+                </GhostButton>
+              </div>
+              <p className="px-1 text-xs leading-relaxed text-cream-200/55">{t.wakeLockNote}</p>
               <GhostButton
                 className="w-full"
                 onClick={() => (confirmRestart ? doRestart() : setConfirmRestart(true))}

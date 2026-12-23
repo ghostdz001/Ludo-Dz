@@ -9,6 +9,7 @@ import { EnvironmentArt } from '../components/EnvironmentArt';
 import { DzFlagStrip } from '../components/BrandLogo';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, GhostButton, Panel } from '../components/ui';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { cn } from '../lib/cn';
 
 /** Purely decorative die shown in the hero (not a game control). */
@@ -84,12 +85,17 @@ export function HomeScreen({
               <Icon name="book" className="h-5 w-5" />
               {t.heroCtaRules}
             </GhostButton>
+            <GhostButton onClick={() => onNavigate('online')}>
+              <Icon name="globe" className="h-5 w-5" />
+              {t.onlineTitle}
+            </GhostButton>
             {hasSavedMatch && onContinueMatch ? (
               <GhostButton onClick={onContinueMatch}>
                 <Icon name="play" className="h-5 w-5" filled />
                 {t.continueMatch}
               </GhostButton>
             ) : null}
+            <InstallAppButton t={t} />
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-2.5" aria-label={t.brandSub}>

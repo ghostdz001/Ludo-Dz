@@ -8,6 +8,7 @@ import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
 import { GoldButton, Panel, ScreenHeader, TokenDot, colorHex } from '../components/ui';
 import { cn } from '../lib/cn';
+import { ACHIEVEMENTS, ACHIEVEMENT_METRIC_LABEL_KEYS, achievementProgress } from '../lib/achievements';
 
 const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
   green: 'colorGreen',
@@ -15,6 +16,13 @@ const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
   blue: 'colorBlue',
   yellow: 'colorYellow',
 };
+
+function formatMs(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const s = totalSeconds % 60;
+  const m = Math.floor(totalSeconds / 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
 
 function initials(name: string): string {
   const trimmed = name.trim();
@@ -29,6 +37,7 @@ export function ProfileScreen({
   lang = 'ar',
   character = getCharacterById('fares-alger'),
   stats = DEFAULT_STATS,
+  achievements = [],
   profile,
   onSave,
   onNavigate,
@@ -37,6 +46,7 @@ export function ProfileScreen({
   lang?: Lang;
   character?: GameCharacter;
   stats?: MatchStats;
+  achievements?: string[];
   profile: PlayerProfile;
   onSave: (p: PlayerProfile) => void;
   onNavigate: (s: ScreenId) => void;
@@ -57,7 +67,22 @@ export function ProfileScreen({
     { label: t.statMatches, value: stats.matches, icon: 'play' as const },
     { label: t.statWins, value: stats.wins, icon: 'trophy' as const },
     { label: t.statPoints, value: stats.points, icon: 'star' as const },
+    { label: t.statCaptures, value: stats.captures ?? 0, icon: 'target' as const },
+    {
+      label: t.statWinRate,
+      value: `${stats.matches > 0 ? Math.round((stats.wins / stats.matches) * 100) : 0}%`,
+      icon: 'chev' as const,
+    },
+    { label: t.statBestStreak, value: stats.bestStreak ?? 0, icon: 'sparkles' as const },
+    {
+      label: t.statFastestWin,
+      value: stats.fastestWinMs ? formatMs(stats.fastestWinMs) : '—',
+      icon: 'download' as const,
+    },
   ];
+
+  const unlockedSet = new Set(achievements);
+  const unlockedCount = ACHIEVEMENTS.filter((d) => unlockedSet.has(d.id)).length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-8">
@@ -173,7 +198,7 @@ export function ProfileScreen({
             <Icon name="trophy" className="h-5 w-5 text-gold-400" />
             {t.statsTitle}
           </h2>
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3">
             {statRows.map((s) => (
               <div key={s.label} className="rounded-2xl border border-cream-100/10 bg-night-900/70 px-2 py-4">
                 <Icon name={s.icon} className="mx-auto h-5 w-5 text-gold-400" />
@@ -207,6 +232,59 @@ export function ProfileScreen({
             >
               {t.changeCharacter}
             </button>
+          </div>
+        </Panel>
+
+        {/* Phase 3.6: achievements */}
+        <Panel className="animate-fade-up h-fit p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-black text-cream-50">
+              <Icon name="trophy" className="h-5 w-5 text-gold-400" />
+              {t.achievementsTitle}
+            </h2>
+            <span className="rounded-full border border-cream-100/12 bg-night-950/40 px-3 py-1 text-xs font-black text-cream-200/80">
+              {t.achievementsProgress
+                .replace('{done}', String(unlockedCount))
+                .replace('{total}', String(ACHIEVEMENTS.length))}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {ACHIEVEMENTS.map((def) => {
+              const unlocked = unlockedSet.has(def.id);
+              const progress = achievementProgress(def, stats);
+              return (
+                <div
+                  key={def.id}
+                  className={cn(
+                    'rounded-2xl border p-3.5 text-center',
+                    unlocked
+                      ? 'border-gold-400/45 bg-gold-400/10'
+                      : 'border-cream-100/10 bg-night-900/70',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'mx-auto grid h-11 w-11 place-items-center rounded-full',
+                      unlocked
+                        ? 'bg-gradient-to-b from-gold-400 to-gold-600 text-night-900 shadow-dz-pop'
+                        : 'bg-cream-100/10 text-cream-200/45',
+                    )}
+                  >
+                    <Icon name={unlocked ? def.icon : 'lock'} className="h-5 w-5" />
+                  </span>
+                  <p className={cn('mt-2 text-sm font-black', unlocked ? 'text-cream-50' : 'text-cream-200/70')}>
+                    {t[def.titleKey]}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-cream-200/60">{t[def.descKey]}</p>
+                  {!unlocked && progress && def.metric !== 'fastestWinMs' ? (
+                    <p className="mt-1.5 text-[11px] font-bold text-cream-200/50">
+                      {t[ACHIEVEMENT_METRIC_LABEL_KEYS[def.metric]]}:{' '}
+                      <span className="dz-ltr">{progress.current}/{progress.target}</span>
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </Panel>
       </div>

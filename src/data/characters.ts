@@ -8,7 +8,7 @@ export const RARITY_ORDER: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 export type AccessoryType =
   | 'star-medal' | 'jasmine' | 'lantern' | 'palm-frond' | 'bridge-key' | 'shell'
   | 'star-circlet' | 'feather' | 'story-book' | 'woven-sash' | 'clay-jug' | 'date-cluster'
-  | 'olive-branch';
+  | 'olive-branch' | 'coral-branch' | 'cedar-sprig';
 
 export type HairStyle = 'turban' | 'braid' | 'hood' | 'short' | 'circlet' | 'cap' | 'scarf';
 
@@ -70,6 +70,8 @@ export const ACCESSORY_NAMES: Record<AccessoryType, Record<Lang, string>> = {
   'clay-jug': { ar: 'جرة فخار', fr: 'Jarre en argile', en: 'Clay jug' },
   'date-cluster': { ar: 'عنقود تمر', fr: 'Régime de dattes', en: 'Date cluster' },
   'olive-branch': { ar: 'غصن زيتون', fr: 'Branche d’olivier', en: 'Olive branch' },
+  'coral-branch': { ar: 'مرجان أحمر', fr: 'Corail rouge', en: 'Red coral' },
+  'cedar-sprig': { ar: 'غصن أرز', fr: 'Brin de cèdre', en: 'Cedar sprig' },
 };
 
 const L = (ar: string, fr: string, en: string): Record<Lang, string> => ({ ar, fr, en });
@@ -315,6 +317,42 @@ export const CHARACTERS: GameCharacter[] = [
     palette: { primary: '#0E7A4C', secondary: '#FFC857', garment: '#0B5C39', skin: '#C68642', hair: '#17120E', wrap: '#F2E3C9' },
     art: { hairStyle: 'short', facialHair: 'mustache', glasses: true },
     ui: { bg1: '#05231C', bg2: '#0B3D2E', bg3: '#03150F', primary: '#0E9A5F', primary2: '#0B7A4A', accent: '#FFC857', accent2: '#C99327', surface: '#07302A' },
+  },
+  {
+    id: 'guardian-corniche',
+    rarity: 'epic',
+    envId: 'annaba',
+    homeWilaya: 'عنابة',
+    wilayaLabel: L('عنابة', 'Annaba', 'Annaba'),
+    name: L('حارس الكورنيش', 'Gardien de la corniche', 'Guardian of the Corniche'),
+    desc: L(
+      'صيّاد عجوز من شواطئ عنابة، يعرف البحر كما يعرف بيته. يقرأ الرياح ويحفظ أسرار المرجان، ويعلّم الصغار أن البحر يُحترم قبل أن يُسبَح فيه.',
+      'Vétéran pêcheur des rivages d’Annaba, il connaît la mer comme sa maison. Il lit les vents, garde les secrets du corail et apprend aux enfants à respecter la mer avant d’y nager.',
+      'A veteran fisherman of the Annaba shores who knows the sea like his own home. He reads the winds, guards the coral’s secrets, and teaches children to respect the sea before swimming in it.',
+    ),
+    personality: L('صبور · حكيم · قارئ للبحر', 'Patient · sage · lecteur de la mer', 'Patient · wise · reader of the sea'),
+    accessory: 'coral-branch',
+    palette: { primary: '#0E6E8C', secondary: '#E2543E', garment: '#0B4F6E', skin: '#B97A4B', hair: '#E8E0D0', wrap: '#F2E3C9' },
+    art: { hairStyle: 'cap', facialHair: 'full', glasses: false },
+    ui: { bg1: '#04222E', bg2: '#083A4D', bg3: '#02141B', primary: '#1493B8', primary2: '#0E6E8C', accent: '#FF8A5B', accent2: '#E2543E', surface: '#062E3D' },
+  },
+  {
+    id: 'daughter-aures',
+    rarity: 'rare',
+    envId: 'aures',
+    homeWilaya: 'باتنة',
+    wilayaLabel: L('باتنة', 'Batna', 'Batna'),
+    name: L('ابنة الأوراس', 'Fille des Aurès', 'Daughter of the Aurès'),
+    desc: L(
+      'ناسجة شاوية من سفوح الأوراس، تنسج الصوف كما تنسج الحكايات. في بيتها الحجري رائحة الأرز والزعتر، وفي يديها ذاكرة الجبل كله.',
+      'Tisserande chaouie des pentes des Aurès, elle tisse la laine comme elle tisse les récits. Sa maison de pierre sent le cèdre et le thym, et ses mains portent la mémoire de toute la montagne.',
+      'A Chaoui weaver from the Aurès slopes who weaves wool the way she weaves stories. Her stone house smells of cedar and thyme, and her hands carry the memory of the whole mountain.',
+    ),
+    personality: L('وفية · صابرة · حارسة الجبل', 'Fidèle · patiente · gardienne de la montagne', 'Loyal · patient · keeper of the mountain'),
+    accessory: 'cedar-sprig',
+    palette: { primary: '#2E6B34', secondary: '#C99327', garment: '#173F1E', skin: '#C68642', hair: '#241A12', wrap: '#D9E4D8' },
+    art: { hairStyle: 'scarf', facialHair: 'none', glasses: false },
+    ui: { bg1: '#071F12', bg2: '#0E3A20', bg3: '#04120A', primary: '#3E9A4E', primary2: '#2E6B34', accent: '#FFC857', accent2: '#C99327', surface: '#0B2E18' },
   },
 ];
 

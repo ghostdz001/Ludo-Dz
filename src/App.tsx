@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
+import { Icon } from './components/Icon';
 import { HomeScreen } from './screens/HomeScreen';
 import { ModesScreen } from './screens/ModesScreen';
 import { LocalSetupScreen } from './screens/LocalSetupScreen';
@@ -18,12 +19,17 @@ import {
 import { buildTheme, themeCssVars } from './lib/theme';
 import {
   clearAllLocalData,
+  loadAchievements,
+  loadLadder,
   loadLocalConfig,
   loadProfile,
   loadSavedGame,
   loadSelection,
   loadSettings,
   loadStats,
+  nextStatsAfterMatch,
+  saveAchievements,
+  saveLadder,
   saveLocalConfig,
   saveProfile,
   saveSavedGame,
@@ -31,6 +37,25 @@ import {
   saveSettings,
   saveStats,
 } from './lib/storage';
+import { evaluateAchievements, getAchievement } from './lib/achievements';
+import {
+  LADDER_STAGES,
+  getQuickPreset,
+  ladderAiCharacterId,
+  nextCleared,
+  seatSlots,
+  type LadderStageDef,
+} from './lib/ladder';
+import { LadderScreen } from './screens/LadderScreen';
+import { OnlineScreen } from './screens/OnlineScreen';
+import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
+import { RemoteGameScreen } from './screens/RemoteGameScreen';
+import {
+  localRoomTransport,
+  resolveRoomTransport,
+  type RoomTransport,
+  type TransportStartOutcome,
+} from './online/transport';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
@@ -47,9 +72,16 @@ import {
   type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room'];
+
+/** Phase 3.7B: shared invite links arrive as #/join/CODE. */
+function parseJoinCode(hash: string): string | null {
+  const match = hash.match(/^#\/?join\/([A-Za-z0-9]{1,6})$/);
+  return match ? match[1].toUpperCase() : null;
+}
 
 function screenFromHash(): ScreenId {
+  if (parseJoinCode(window.location.hash)) return 'online';
   const raw = window.location.hash.replace(/^#\/?/, '') as ScreenId;
   return SCREENS.includes(raw) ? raw : 'home';
 }
@@ -66,6 +98,31 @@ export default function App() {
   const [localConfig, setLocalConfig] = useState<LocalMatchConfig>(() => loadLocalConfig());
   const [selection, setSelection] = useState<SelectionState>(() => loadSelection());
   const [stats, setStats] = useState<MatchStats>(() => loadStats());
+  const statsRef = useRef(stats);
+  /* Phase 3.6: unlocked achievement ids + transient unlock toast. */
+  const [achievements, setAchievements] = useState<string[]>(() => loadAchievements());
+  const achievementsRef = useRef(achievements);
+  const [toastIds, setToastIds] = useState<string[]>([]);
+  /* Phase 3.6C: ladder progress + the stage currently being played (if any). */
+  const [ladder, setLadder] = useState(() => loadLadder());
+  const ladderRef = useRef(ladder);
+  const ladderStageRef = useRef<number | null>(null);
+  /* Phase 3.7B: current room code + code parsed from a shared join link. */
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  /* Phase 3.7C: resolved once (socket server, else local preview). */
+  const [transport, setTransport] = useState<RoomTransport | null>(null);
+  const [remoteMatch, setRemoteMatch] = useState<{ matchId: string; roomCode: string; isHost: boolean } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void resolveRoomTransport().then((resolvedTransport) => {
+      if (alive) setTransport(resolvedTransport);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const [pendingJoinCode] = useState<string | null>(() => parseJoinCode(window.location.hash));
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
   const [resumeState, setResumeState] = useState<GameState | null>(null);
@@ -120,6 +177,38 @@ export default function App() {
     saveProfile(profile);
   }, [profile]);
 
+  useEffect(() => { statsRef.current = stats; }, [stats]);
+  useEffect(() => { achievementsRef.current = achievements; }, [achievements]);
+  useEffect(() => { ladderRef.current = ladder; }, [ladder]);
+
+  /* Achievement toast auto-dismiss */
+  useEffect(() => {
+    if (toastIds.length === 0) return;
+    const id = window.setTimeout(() => setToastIds([]), 6500);
+    return () => window.clearTimeout(id);
+  }, [toastIds]);
+
+  /* Consume a shared #/join/CODE link once, then normalize the hash. */
+  useEffect(() => {
+    if (pendingJoinCode) {
+      window.history.replaceState(null, '', '#/online');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const enterRoom = useCallback(
+    (code: string) => {
+      setRoomCode(code);
+      navigate('room');
+    },
+    [navigate],
+  );
+
+  const exitRoom = useCallback(() => {
+    setRoomCode(null);
+    navigate('online');
+  }, [navigate]);
+
   useEffect(() => {
     saveSelection(selection);
   }, [selection]);
@@ -153,8 +242,10 @@ export default function App() {
     [effectiveUnlocked],
   );
 
-  const handleStartMatch = useCallback(
-    (players: LocalPlayerConfig[]) => {
+  /** Phase 3.6C: shared match launcher; ladderIndex=null for free matches. */
+  const launchMatch = useCallback(
+    (players: LocalPlayerConfig[], ladderIndex: number | null) => {
+      ladderStageRef.current = ladderIndex;
       setMatchConfig(
         players.map((p) => ({
           color: p.color,
@@ -171,6 +262,99 @@ export default function App() {
     [navigate],
   );
 
+  const handleStartMatch = useCallback(
+    (players: LocalPlayerConfig[]) => launchMatch(players, null),
+    [launchMatch],
+  );
+
+  /** Build LocalPlayerConfig rows for a seat plan (human = profile seat). */
+  const buildSquad = useCallback(
+    (aiDifficulties: LadderStageDef['aiDifficulties'], stageIndex: number): LocalPlayerConfig[] => {
+      const humanName = profile.name.trim() || 'لاعب';
+      return seatSlots(aiDifficulties).map((slot, seat) => {
+        if (slot.kind === 'human') {
+          return {
+            id: 'ladder-human',
+            color: slot.color,
+            name: humanName,
+            kind: 'human' as const,
+            characterId: selectedCharacter.id,
+          };
+        }
+        const cid = ladderAiCharacterId(stageIndex, seat - 1, selectedCharacter.id);
+        return {
+          id: `ladder-ai-${seat}`,
+          color: slot.color,
+          name: getCharacterById(cid).name[lang],
+          kind: 'ai' as const,
+          aiDifficulty: slot.aiDifficulty ?? 'medium',
+          characterId: cid,
+        };
+      });
+    },
+    [lang, profile.name, selectedCharacter.id],
+  );
+
+  const startLadderStage = useCallback(
+    (stageIndex: number) => {
+      const def = LADDER_STAGES[stageIndex];
+      if (!def) return;
+      launchMatch(buildSquad(def.aiDifficulties, stageIndex), stageIndex);
+    },
+    [buildSquad, launchMatch],
+  );
+
+  const startQuickPreset = useCallback(
+    (presetId: string) => {
+      const def = getQuickPreset(presetId);
+      if (!def) return;
+      launchMatch(buildSquad(def.aiDifficulties, 0), null);
+    },
+    [buildSquad, launchMatch],
+  );
+
+  const startMatchFromRoom = useCallback(
+    (outcome: TransportStartOutcome) => {
+      if (outcome.kind === 'socket') {
+        const active = transport ?? localRoomTransport;
+        const cached = active.cachedRoom();
+        setRemoteMatch({
+          matchId: outcome.matchId,
+          roomCode: roomCode ?? cached?.code ?? '',
+          isHost: cached ? cached.hostUserId === active.sessionUserId() : false,
+        });
+        setMatchId((n) => n + 1);
+        navigate('game');
+        return;
+      }
+      launchMatch(
+        outcome.plan.map((seat, i) => ({
+          id: `online-${i}`,
+          color: seat.color,
+          name: seat.name,
+          kind: seat.kind,
+          characterId: seat.characterId,
+          aiDifficulty: 'medium' as const,
+        })),
+        null,
+      );
+    },
+    [launchMatch, navigate, roomCode, transport],
+  );
+
+  /* Phase 3.7C: leave a remote match back to its room lobby (seat kept). */
+  const exitRemoteMatch = useCallback(() => {
+    setRemoteMatch(null);
+    navigate(roomCode ? 'room' : 'online');
+  }, [navigate, roomCode]);
+
+  const resetLadder = useCallback(() => {
+    const prog = { cleared: 0 };
+    ladderRef.current = prog;
+    setLadder(prog);
+    saveLadder(prog);
+  }, []);
+
   const handleContinueMatch = useCallback(() => {
     if (!savedGame) return;
     setMatchConfig(
@@ -182,6 +366,7 @@ export default function App() {
         aiDifficulty: p.aiDifficulty,
       })),
     );
+    ladderStageRef.current = null;
     setResumeState(savedGame);
     setMatchId((n) => n + 1);
     navigate('game');
@@ -193,17 +378,33 @@ export default function App() {
   }, []);
 
   const handleFinishMatch = useCallback((result: MatchResult) => {
-    const firstHuman = result.players.find((pl) => pl.kind === 'human');
-    const humanWon = firstHuman !== undefined && result.winnerColor === firstHuman.color;
-    setStats((prev) => {
-      const updated: MatchStats = {
-        matches: prev.matches + 1,
-        wins: prev.wins + (humanWon ? 1 : 0),
-        points: prev.points + result.pointsForFirstHuman,
-      };
-      saveStats(updated);
-      return updated;
-    });
+    const updated = nextStatsAfterMatch(statsRef.current, result);
+    statsRef.current = updated;
+    setStats(updated);
+    saveStats(updated);
+    /* Phase 3.6: evaluate achievements against the updated lifetime stats. */
+    const fresh = evaluateAchievements(updated, achievementsRef.current);
+    if (fresh.length > 0) {
+      const nextUnlocked = [...achievementsRef.current, ...fresh];
+      achievementsRef.current = nextUnlocked;
+      setAchievements(nextUnlocked);
+      saveAchievements(nextUnlocked);
+      setToastIds(fresh);
+    }
+    /* Phase 3.6C: a ladder stage clears only by finishing it as a win. */
+    const ladderIndex = ladderStageRef.current;
+    ladderStageRef.current = null;
+    if (ladderIndex !== null) {
+      const fh = result.players.find((pl) => pl.kind === 'human');
+      const won = fh !== undefined && result.winnerColor === fh.color;
+      const cleared = nextCleared(ladderRef.current.cleared, ladderIndex, won);
+      if (cleared !== ladderRef.current.cleared) {
+        const prog = { cleared };
+        ladderRef.current = prog;
+        setLadder(prog);
+        saveLadder(prog);
+      }
+    }
     saveSavedGame(null);
     setSavedGame(null);
   }, []);
@@ -214,6 +415,7 @@ export default function App() {
         saveSavedGame(null);
         setSavedGame(null);
       }
+      ladderStageRef.current = null;
       navigate('home');
     },
     [navigate],
@@ -227,6 +429,13 @@ export default function App() {
     setSelection({ ...DEFAULT_SELECTION, unlockedIds: [] });
     setPreviewId(null);
     setStats({ ...DEFAULT_STATS });
+    statsRef.current = { ...DEFAULT_STATS };
+    setAchievements([]);
+    achievementsRef.current = [];
+    setToastIds([]);
+    setLadder({ cleared: 0 });
+    ladderRef.current = { cleared: 0 };
+    ladderStageRef.current = null;
     setSavedGame(null);
     setResumeState(null);
     setMatchConfig(null);
@@ -258,7 +467,49 @@ export default function App() {
             onContinueMatch={handleContinueMatch}
           />
         )}
-        {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} />}
+        {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} onQuickMatch={startQuickPreset} />}
+        {screen === 'ladder' && (
+          <LadderScreen
+            t={t}
+            cleared={ladder.cleared}
+            onStartStage={startLadderStage}
+            onReset={resetLadder}
+            onBack={() => navigate('modes')}
+          />
+        )}
+        {screen === 'online' && (
+          <OnlineScreen
+            t={t}
+            profileName={profile.name}
+            characterId={selectedCharacter.id}
+            initialCode={pendingJoinCode}
+            transport={transport ?? localRoomTransport}
+            onRoomReady={enterRoom}
+            onBack={() => navigate('home')}
+          />
+        )}
+        {screen === 'room' &&
+          (roomCode ? (
+            <RoomLobbyScreen
+              t={t}
+              lang={lang}
+              code={roomCode}
+              reducedMotion={settings.reducedMotion}
+              transport={transport ?? localRoomTransport}
+              onStartMatch={startMatchFromRoom}
+              onExitRoom={exitRoom}
+            />
+          ) : (
+            <OnlineScreen
+              t={t}
+              profileName={profile.name}
+              characterId={selectedCharacter.id}
+              initialCode={pendingJoinCode}
+              transport={transport ?? localRoomTransport}
+              onRoomReady={enterRoom}
+              onBack={() => navigate('home')}
+            />
+          ))}
         {screen === 'characters' && (
           <CharactersScreen
             t={t}
@@ -301,13 +552,28 @@ export default function App() {
             lang={lang}
             character={selectedCharacter}
             stats={stats}
+            achievements={achievements}
             profile={profile}
             onSave={setProfile}
             onNavigate={navigate}
           />
         )}
         {screen === 'game' &&
-          (matchConfig ? (
+          (remoteMatch && transport ? (
+            <RemoteGameScreen
+              key={`remote-${remoteMatch.matchId}`}
+              t={t}
+              lang={lang}
+              transport={transport}
+              matchId={remoteMatch.matchId}
+              roomCode={remoteMatch.roomCode}
+              myUserId={transport.sessionUserId()}
+              isHost={remoteMatch.isHost}
+              reducedMotion={settings.reducedMotion}
+              onFinish={handleFinishMatch}
+              onExit={exitRemoteMatch}
+            />
+          ) : matchConfig ? (
             <GameScreen
               key={matchId}
               t={t}
@@ -317,15 +583,44 @@ export default function App() {
               sound={settings.sound}
               haptics={settings.haptics}
               reducedMotion={settings.reducedMotion}
+              speed={settings.gameSpeed}
               onSoundChange={(v) => setSettings((prev) => ({ ...prev, sound: v }))}
               onSaveGame={handleSaveGame}
               onFinish={handleFinishMatch}
               onExit={handleExitGame}
             />
           ) : (
-            <ModesScreen t={t} onNavigate={navigate} />
+            <ModesScreen t={t} onNavigate={navigate} onQuickMatch={startQuickPreset} />
           ))}
       </Layout>
+      {toastIds.length > 0 ? (
+        <div className="dz-safe-bottom fixed inset-x-0 bottom-0 z-[60] flex justify-center p-4" role="status">
+          <div className="dz-pop-in flex max-w-full items-center gap-3 rounded-2xl border border-gold-400/50 bg-night-900/95 px-5 py-4 shadow-dz-pop backdrop-blur">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-night-900">
+              <Icon name="trophy" className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-black text-cream-50">{t.achievementUnlocked}</p>
+              <p className="truncate text-sm font-bold text-gold-400">
+                {toastIds
+                  .map((id) => {
+                    const def = getAchievement(id);
+                    return def ? t[def.titleKey] : id;
+                  })
+                  .join(' · ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={t.back}
+              onClick={() => setToastIds([])}
+              className="ms-1 shrink-0 rounded-full p-1.5 text-cream-200/70 transition hover:bg-cream-100/10 hover:text-cream-50"
+            >
+              <Icon name="chev" className="h-4 w-4 -rotate-90" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

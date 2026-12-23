@@ -1,5 +1,6 @@
 import type { Translations } from '../i18n/translations';
 import { getModes } from '../lib/modes';
+import { QUICK_PRESETS } from '../lib/ladder';
 import type { ScreenId } from '../lib/types';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, Panel, ScreenHeader } from '../components/ui';
@@ -8,9 +9,12 @@ import { cn } from '../lib/cn';
 export function ModesScreen({
   t,
   onNavigate,
+  onQuickMatch,
 }: {
   t: Translations;
   onNavigate: (s: ScreenId) => void;
+  /** Phase 3.6C: launch a preset match directly (no setup detour). */
+  onQuickMatch?: (presetId: string) => void;
 }) {
   const modes = getModes(t);
   return (
@@ -56,7 +60,7 @@ export function ModesScreen({
               {mode.available && mode.target ? (
                 <GoldButton onClick={() => onNavigate(mode.target!)} className="shrink-0">
                   <Icon name="users" className="h-5 w-5" />
-                  {t.openSetup}
+                  {mode.id === 'ladder' ? t.ladderOpen : mode.id === 'online' ? t.onlineOpen : t.openSetup}
                 </GoldButton>
               ) : (
                 <span
@@ -71,6 +75,27 @@ export function ModesScreen({
           </Panel>
         ))}
       </div>
+
+      {onQuickMatch ? (
+        <section className="animate-fade-up">
+          <h2 className="mb-4 flex items-center gap-2 text-xl font-black text-cream-50">
+            <Icon name="dice" className="h-6 w-6 text-gold-400" />
+            {t.quickPresetsTitle}
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {QUICK_PRESETS.map((preset) => (
+              <Panel key={preset.id} className="flex flex-col p-5">
+                <h3 className="font-black text-cream-50">{t[preset.titleKey]}</h3>
+                <p className="mt-1 flex-1 text-sm leading-relaxed text-cream-200/70">{t[preset.descKey]}</p>
+                <GoldButton className="mt-4 px-4 py-2.5 text-sm" onClick={() => onQuickMatch(preset.id)}>
+                  <Icon name="play" className="h-4 w-4" filled />
+                  {t.ladderPlay}
+                </GoldButton>
+              </Panel>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

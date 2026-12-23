@@ -30,10 +30,17 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     allowedHosts: true,
+    // Phase 3.7: realtime backend (server/server.ts) on the same origin.
+    proxy: {
+      '/socket.io': { target: 'http://localhost:4000', ws: true },
+    },
   },
   preview: {
     host: '0.0.0.0',
     port: 4173,
     allowedHosts: true,
+    proxy: {
+      '/socket.io': { target: 'http://localhost:4000', ws: true },
+    },
   },
 });

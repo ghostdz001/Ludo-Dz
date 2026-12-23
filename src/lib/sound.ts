@@ -106,5 +106,11 @@ export function playHome(): void {
 
 /** Victory arpeggio. */
 export function playWin(): void {
-  [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.1, i * 0.13));
+  // Phase 3.5B: fuller celebration — octave-doubled melody into a final chord.
+  const melody = [523, 659, 784, 1047, 784, 1047, 1319];
+  melody.forEach((f, i) => {
+    tone(f, f, 0.22, 'triangle', 0.13, i * 0.12);
+    tone(f / 2, f / 2, 0.22, 'sine', 0.07, i * 0.12);
+  });
+  [523, 659, 784, 1047].forEach((f) => tone(f, f, 0.7, 'triangle', 0.09, 0.88));
 }

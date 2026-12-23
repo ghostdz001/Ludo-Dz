@@ -1,0 +1,154 @@
+import type { GameEvent, GameState, MatchResult } from '../game/types';
+import type { PlayerColor } from '../lib/types';
+import type { OnlineRoom, RoomStartSeat } from './rooms';
+import { roomStartPlan } from './rooms';
+import {
+  createLocalRoom,
+  getSessionUserId,
+  joinLocalRoom,
+  localFillBots,
+  localLeave,
+  localMarkPlaying,
+  localSetReady,
+  localTouch,
+  readLocalRoom,
+  subscribeLocalRoom,
+} from './localTransport';
+
+/**
+ * Phase 3.7B/C — room transport abstraction.
+ *
+ * Two implementations behind one interface:
+ * - `socket` — the authoritative Node server (server/server.ts) over
+ *   Socket.IO on the same origin (Vite proxies /socket.io in dev).
+ * - `local` — device-local rooms synced across browser tabs (honest
+ *   preview mode used whenever the server is unreachable).
+ *
+ * `resolveRoomTransport()` prefers the socket and falls back to local
+ * automatically, so the lobby never dead-ends. Match methods are
+ * socket-only (local rooms launch a local match from the seat plan).
+ */
+
+export type RoomTransportKind = 'socket' | 'local';
+
+export type TransportJoinResult =
+  | { ok: true; code: string }
+  | { ok: false; error: 'invalid' | 'full' };
+
+export type TransportStartOutcome =
+  | { kind: 'local'; plan: RoomStartSeat[] }
+  | { kind: 'socket'; matchId: string; plan: RoomStartSeat[] };
+
+export interface MatchSeatMeta {
+  color: PlayerColor;
+  userId: string | null;
+  isBot: boolean;
+  name?: string;
+  characterId?: string;
+}
+
+export interface MatchPayload {
+  matchId: string;
+  version: number;
+  state: GameState;
+  events: GameEvent[];
+  seats: MatchSeatMeta[];
+  result?: MatchResult | null;
+}
+
+export interface RoomTransport {
+  readonly kind: RoomTransportKind;
+  sessionUserId(): string;
+  create(input: { name: string; characterId: string; targetPlayers: number }): Promise<string>;
+  join(
+    code: string,
+    input: { name: string; characterId: string },
+  ): Promise<TransportJoinResult>;
+  subscribeRoom(cb: (room: OnlineRoom | null) => void): () => void;
+  cachedRoom(): OnlineRoom | null;
+  setReady(code: string, ready: boolean): void;
+  ping(code: string): void;
+  fillBots(code: string, bots: readonly { name: string; characterId: string }[]): void;
+  leave(code: string): void;
+  start(code: string): Promise<TransportStartOutcome | null>;
+  /* Match channel (socket transport only; local methods are no-ops). */
+  onMatchPayload(cb: (payload: MatchPayload) => void): () => void;
+  cachedSnapshot(matchId: string): MatchPayload | null;
+  awaitSnapshot(matchId: string): Promise<MatchPayload>;
+  sendRoll(matchId: string): void;
+  sendMove(matchId: string, tokenIndex: number): void;
+  restartMatch(matchId: string): void;
+  resync(matchId: string): void;
+}
+
+const noop = (): void => undefined;
+
+/** Local (same-device, cross-tab) transport implementation. */
+export const localRoomTransport: RoomTransport = {
+  kind: 'local',
+  sessionUserId: () => getSessionUserId(),
+  async create(input) {
+    return createLocalRoom(input).code;
+  },
+  async join(code, input) {
+    const result = joinLocalRoom(code, input);
+    return result.ok ? { ok: true, code: result.room.code } : { ok: false, error: result.error };
+  },
+  subscribeRoom(cb) {
+    return subscribeLocalRoom(cb);
+  },
+  cachedRoom: () => readLocalRoom(),
+  setReady(code, ready) {
+    localSetReady(code, getSessionUserId(), ready);
+  },
+  ping(code) {
+    localTouch(code, getSessionUserId());
+  },
+  fillBots(code, bots) {
+    localFillBots(code, bots);
+  },
+  leave(code) {
+    localLeave(code, getSessionUserId());
+  },
+  async start(code) {
+    const room = readLocalRoom();
+    if (!room || room.code !== code) return null;
+    localMarkPlaying(code);
+    return { kind: 'local', plan: roomStartPlan(room) };
+  },
+  onMatchPayload: () => noop,
+  cachedSnapshot: () => null,
+  awaitSnapshot: () => Promise.reject(new Error('local transport has no match channel')),
+  sendRoll: noop,
+  sendMove: noop,
+  restartMatch: noop,
+  resync: noop,
+};
+
+let resolved: Promise<RoomTransport> | null = null;
+
+/**
+ * Resolve the active transport once per session: try the Socket.IO
+ * server (same origin), fall back to the local transport when it is
+ * unreachable so the lobby always works.
+ */
+export function resolveRoomTransport(): Promise<RoomTransport> {
+  if (!resolved) {
+    resolved = (async () => {
+      try {
+        const { connectSocketTransport } = await import('./socketTransport');
+        return await connectSocketTransport();
+      } catch {
+        return localRoomTransport;
+      }
+    })();
+  }
+  return resolved;
+}
+
+/** Synchronous access for code paths that already resolved the transport. */
+export function peekRoomTransport(): RoomTransport | null {
+  // The resolver caches its promise; callers that need immediacy use
+  // resolveRoomTransport() instead. Kept for symmetry with tests.
+  return null;
+}

@@ -3,7 +3,8 @@ import type { SVGProps } from 'react';
 export type IconName =
   | 'home' | 'play' | 'users' | 'cpu' | 'globe' | 'book' | 'gear'
   | 'user' | 'trophy' | 'lock' | 'check' | 'dice' | 'sparkles'
-  | 'trash' | 'save' | 'chev' | 'star' | 'target';
+  | 'trash' | 'save' | 'chev' | 'star' | 'target' | 'download' | 'maximize'
+  | 'share' | 'copy' | 'plus' | 'x';
 
 /** Minimal hand-drawn stroke icon set (24×24) — no icon dependency needed. */
 export function Icon({ name, className = 'h-5 w-5', filled = false }: { name: IconName; className?: string; filled?: boolean }) {
@@ -54,6 +55,18 @@ export function Icon({ name, className = 'h-5 w-5', filled = false }: { name: Ic
       return <svg {...p} fill="currentColor" stroke="none"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.2 1 6L12 16.7l-5.4 2.9 1-6L3.2 9.4l6.1-.8Z"/></svg>;
     case 'target':
       return <svg {...p}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>;
+    case 'download':
+      return <svg {...p}><path d="M12 4v10M8.2 10.2 12 14l3.8-3.8M4.5 19.5h15"/></svg>;
+    case 'maximize':
+      return <svg {...p}><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>;
+    case 'share':
+      return <svg {...p}><circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.3 10.8 15.2 6.7M8.3 13.2l6.9 4.1"/></svg>;
+    case 'copy':
+      return <svg {...p}><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>;
+    case 'plus':
+      return <svg {...p}><path d="M12 5v14M5 12h14"/></svg>;
+    case 'x':
+      return <svg {...p}><path d="M6 6l12 12M18 6 6 18"/></svg>;
     default:
       return <svg {...p}><circle cx="12" cy="12" r="9"/></svg>;
   }

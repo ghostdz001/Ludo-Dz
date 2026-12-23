@@ -3,7 +3,7 @@ import type { IconName } from '../components/Icon';
 import type { ScreenId } from './types';
 
 export interface GameMode {
-  id: 'local' | 'cpu' | 'online';
+  id: 'local' | 'cpu' | 'ladder' | 'online';
   icon: IconName;
   title: string;
   desc: string;
@@ -39,12 +39,22 @@ export function getModes(t: Translations): GameMode[] {
       target: 'setup',
     },
     {
+      id: 'ladder',
+      icon: 'target',
+      title: t.modeLadderTitle,
+      desc: t.modeLadderDesc,
+      available: true,
+      badge: t.modeLadderBadge,
+      target: 'ladder',
+    },
+    {
       id: 'online',
       icon: 'globe',
       title: t.modeOnlineTitle,
       desc: t.modeOnlineDesc,
-      available: false,
-      badge: t.comingSoon,
+      available: true,
+      badge: t.modeOnlineBadge,
+      target: 'online',
     },
   ];
 }

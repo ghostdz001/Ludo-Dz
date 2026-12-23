@@ -1,6 +1,8 @@
 /** Shared Phase 1 models. The Phase 2 game engine will build on these. */
 
-export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game';
+export type ScreenId =
+  | 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game'
+  | 'ladder' | 'online' | 'room';
 
 /** Phase 2 selection state: the chosen character + permanently unlocked ids. */
 export interface SelectionState {
@@ -18,12 +20,16 @@ export type Lang = 'ar' | 'fr' | 'en';
 
 export type PlayerColor = 'green' | 'red' | 'blue' | 'yellow';
 
+export type GameSpeed = 'slow' | 'normal' | 'fast';
+
 export interface AppSettings {
   lang: Lang;
   sound: boolean;
   music: boolean;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Phase 3.5B: token/dice animation pacing (multiplier in useLudoGame). */
+  gameSpeed: GameSpeed;
 }
 
 export interface PlayerProfile {
@@ -51,9 +57,30 @@ export interface MatchStats {
   matches: number;
   wins: number;
   points: number;
+  /** Phase 3.6: lifetime captures by the first human seat. */
+  captures: number;
+  /** Current consecutive wins by the first human seat. */
+  currentStreak: number;
+  /** Best consecutive-win streak ever. */
+  bestStreak: number;
+  /** Fastest human win duration (ms); 0 = no win recorded yet. */
+  fastestWinMs: number;
 }
 
-export const DEFAULT_STATS: MatchStats = { matches: 0, wins: 0, points: 0 };
+/** Phase 3.6C: CPU ladder progress (number of stages cleared). */
+export interface LadderProgress {
+  cleared: number;
+}
+
+export const DEFAULT_STATS: MatchStats = {
+  matches: 0,
+  wins: 0,
+  points: 0,
+  captures: 0,
+  currentStreak: 0,
+  bestStreak: 0,
+  fastestWinMs: 0,
+};
 
 export interface LocalMatchConfig {
   playerCount: 2 | 3 | 4;
@@ -69,6 +96,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   music: true,
   haptics: true,
   reducedMotion: false,
+  gameSpeed: 'normal',
 };
 
 export const DEFAULT_PROFILE: PlayerProfile = {
