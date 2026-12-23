@@ -1,73 +1,62 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { OnlineRoom } from './rooms';
-import {
-  getSessionUserId,
-  localFillBots,
-  localLeave,
-  localMarkPlaying,
-  localSetReady,
-  localTouch,
-  readLocalRoom,
-  subscribeLocalRoom,
-} from './localTransport';
+import type { RoomTransport } from './transport';
+import { localRoomTransport } from './transport';
 
 /**
- * React binding for the local room transport (Phase 3.7B).
- * Subscribes to cross-tab room updates and heartbeats this tab's seat
- * so other tabs see it as connected.
+ * React binding for a room transport (Phase 3.7B/C).
+ * Subscribes to live room updates and heartbeats this device's seat
+ * so peers see it as connected. Works with either transport
+ * (socket server or local cross-tab preview).
  */
-export function useOnlineRoom(code: string | null) {
+export function useOnlineRoom(transport: RoomTransport, code: string | null) {
   const [room, setRoom] = useState<OnlineRoom | null>(null);
-  const userIdRef = useRef<string>('');
-
-  useEffect(() => {
-    userIdRef.current = getSessionUserId();
-  }, []);
+  const userId = transport.sessionUserId();
 
   useEffect(() => {
     if (!code) {
       setRoom(null);
       return undefined;
     }
-    const unsubscribe = subscribeLocalRoom((next) => {
+    const cached = transport.cachedRoom();
+    if (cached && cached.code === code) setRoom(cached);
+    const unsubscribe = transport.subscribeRoom((next) => {
       setRoom(next && next.code === code ? next : null);
-    });
-    setRoom((prev) => {
-      const stored = readLocalRoom();
-      return stored && stored.code === code ? stored : prev?.code === code ? prev : null;
     });
 
     const heartbeat = window.setInterval(() => {
-      localTouch(code, userIdRef.current);
+      transport.ping(code);
     }, 3_000);
 
     return () => {
       unsubscribe();
       window.clearInterval(heartbeat);
     };
-  }, [code]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transport, code]);
 
   const setReady = useCallback(
     (ready: boolean) => {
-      if (code) localSetReady(code, userIdRef.current, ready);
+      if (code) transport.setReady(code, ready);
     },
-    [code],
+    [transport, code],
   );
 
   const leave = useCallback(() => {
-    if (code) localLeave(code, userIdRef.current);
-  }, [code]);
+    if (code) transport.leave(code);
+  }, [transport, code]);
 
   const fillBots = useCallback(
     (bots: readonly { name: string; characterId: string }[]) => {
-      if (code) localFillBots(code, bots);
+      if (code) transport.fillBots(code, bots);
     },
-    [code],
+    [transport, code],
   );
 
-  const markPlaying = useCallback(() => {
-    if (code) localMarkPlaying(code);
-  }, [code]);
+  return { room, userId, setReady, leave, fillBots };
+}
 
-  return { room, userId: userIdRef.current, setReady, leave, fillBots, markPlaying };
+/** Convenience binding pinned to the local (preview) transport. */
+export function useLocalOnlineRoom(code: string | null) {
+  return useOnlineRoom(localRoomTransport, code);
 }

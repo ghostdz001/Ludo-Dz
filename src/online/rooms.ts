@@ -50,6 +50,8 @@ export interface OnlineRoom {
   status: 'waiting' | 'playing';
   createdAt: number;
   seats: OnlineSeat[];
+  /** Phase 3.7C: server match id while playing (socket transport). */
+  matchId?: string | null;
 }
 
 export interface SeatInput {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
-import { createLocalRoom, joinLocalRoom, ONLINE_TRANSPORT } from '../online/localTransport';
+import { localRoomTransport, type RoomTransport } from '../online/transport';
 import { normalizeRoomCode } from '../online/rooms';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, Panel, ScreenHeader } from '../components/ui';
@@ -18,6 +18,7 @@ export function OnlineScreen({
   profileName,
   characterId,
   initialCode,
+  transport = localRoomTransport,
   onRoomReady,
   onBack,
 }: {
@@ -26,6 +27,8 @@ export function OnlineScreen({
   characterId: string;
   /** Code parsed from a shared #/join/CODE link (auto-join attempted once). */
   initialCode?: string | null;
+  /** Phase 3.7C: active room transport (defaults to the local preview). */
+  transport?: RoomTransport;
   onRoomReady: (code: string) => void;
   onBack: () => void;
 }) {
@@ -34,36 +37,40 @@ export function OnlineScreen({
   const [joinError, setJoinError] = useState<'invalid' | 'full' | null>(null);
   const autoJoinTried = useRef(false);
 
-  const attemptJoin = (raw: string) => {
+  const attemptJoin = async (raw: string) => {
     const code = normalizeRoomCode(raw);
     if (code.length < 6) {
       setJoinError('invalid');
       return;
     }
-    const result = joinLocalRoom(code, { name: profileName, characterId });
-    if (result.ok) {
-      setJoinError(null);
-      onRoomReady(result.room.code);
-    } else {
-      setJoinError(result.error);
+    try {
+      const result = await transport.join(code, { name: profileName, characterId });
+      if (result.ok) {
+        setJoinError(null);
+        onRoomReady(result.code);
+      } else {
+        setJoinError(result.error);
+      }
+    } catch {
+      setJoinError('invalid');
     }
   };
 
   useEffect(() => {
     if (initialCode && !autoJoinTried.current) {
       autoJoinTried.current = true;
-      attemptJoin(initialCode);
+      void attemptJoin(initialCode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
 
-  const handleCreate = () => {
-    const room = createLocalRoom({
-      name: profileName,
-      characterId,
-      targetPlayers,
-    });
-    onRoomReady(room.code);
+  const handleCreate = async () => {
+    try {
+      const code = await transport.create({ name: profileName, characterId, targetPlayers });
+      onRoomReady(code);
+    } catch {
+      /* transport.create never rejects for the local fallback */
+    }
   };
 
   return (
@@ -76,12 +83,19 @@ export function OnlineScreen({
         backLabel={t.back}
       />
 
-      {ONLINE_TRANSPORT === 'local' ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-cream-200/70">
-          <Badge tone="gold">{t.onlineDemoBadge}</Badge>
-          <span>{t.onlineDemoNote}</span>
-        </p>
-      ) : null}
+      <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-cream-200/70">
+        {transport.kind === 'socket' ? (
+          <>
+            <Badge tone="green">{t.onlineServerBadge}</Badge>
+            <span>{t.onlineServerNote}</span>
+          </>
+        ) : (
+          <>
+            <Badge tone="gold">{t.onlineDemoBadge}</Badge>
+            <span>{t.onlineDemoNote}</span>
+          </>
+        )}
+      </p>
 
       {/* -------- Create a private room -------- */}
       <Panel className="animate-fade-up p-6 sm:p-7">
@@ -127,7 +141,7 @@ export function OnlineScreen({
             </div>
           </div>
 
-          <GoldButton className="w-full" onClick={handleCreate}>
+          <GoldButton className="w-full" onClick={() => void handleCreate()}>
             <Icon name="plus" className="h-5 w-5" />
             {t.onlineCreateButton}
           </GoldButton>
@@ -149,7 +163,7 @@ export function OnlineScreen({
                 setJoinError(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') attemptJoin(codeInput);
+                if (e.key === 'Enter') void attemptJoin(codeInput);
               }}
               placeholder={t.onlineCodePlaceholder}
               maxLength={6}
@@ -159,7 +173,7 @@ export function OnlineScreen({
               className="dz-ltr w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3.5 text-center text-xl font-black tracking-[0.3em] text-cream-50 placeholder:text-cream-200/30 focus:border-gold-400 focus:outline-none"
             />
           </label>
-          <GoldButton className="shrink-0 px-8" onClick={() => attemptJoin(codeInput)}>
+          <GoldButton className="shrink-0 px-8" onClick={() => void attemptJoin(codeInput)}>
             <Icon name="play" className="h-5 w-5" filled />
             {t.onlineJoinButton}
           </GoldButton>

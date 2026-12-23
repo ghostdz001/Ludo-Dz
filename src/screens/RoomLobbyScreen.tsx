@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { Lang } from '../lib/types';
 import type { PlayerColor } from '../lib/types';
@@ -12,7 +12,7 @@ import {
   type OnlineSeat,
   type RoomStartSeat,
 } from '../online/rooms';
-import { ONLINE_TRANSPORT } from '../online/localTransport';
+import { localRoomTransport, type RoomTransport, type TransportStartOutcome } from '../online/transport';
 import { useOnlineRoom } from '../online/useOnlineRoom';
 import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
@@ -182,6 +182,7 @@ export function RoomLobbyScreen({
   lang,
   code,
   reducedMotion = false,
+  transport = localRoomTransport,
   onStartMatch,
   onExitRoom,
 }: {
@@ -189,10 +190,14 @@ export function RoomLobbyScreen({
   lang: Lang;
   code: string;
   reducedMotion?: boolean;
-  onStartMatch: (plan: RoomStartSeat[]) => void;
+  /** Phase 3.7C: active room transport (defaults to the local preview). */
+  transport?: RoomTransport;
+  onStartMatch: (outcome: TransportStartOutcome) => void;
   onExitRoom: () => void;
 }) {
-  const { room, userId, setReady, leave, fillBots, markPlaying } = useOnlineRoom(code);
+  const { room, userId, setReady, leave, fillBots } = useOnlineRoom(transport, code);
+  const startedRef = useRef(false);
+  const [startOutcome, setStartOutcome] = useState<TransportStartOutcome | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const [showVs, setShowVs] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -225,11 +230,31 @@ export function RoomLobbyScreen({
     fillBots(bots);
   };
 
-  const handleStart = () => {
-    if (!room || !canStartRoom(room)) return;
-    markPlaying();
+  const handleStart = async () => {
+    if (!room || !canStartRoom(room) || startedRef.current) return;
+    startedRef.current = true;
+    const outcome = await transport.start(code);
+    if (!outcome) {
+      startedRef.current = false;
+      return;
+    }
+    setStartOutcome(outcome);
     setShowVs(true);
   };
+
+  /* Guest auto-enter: when the host starts a server match, follow in. */
+  useEffect(() => {
+    if (
+      transport.kind === 'socket' &&
+      room &&
+      room.status === 'playing' &&
+      room.matchId &&
+      !startedRef.current
+    ) {
+      startedRef.current = true;
+      onStartMatch({ kind: 'socket', matchId: room.matchId, plan: roomStartPlan(room) });
+    }
+  }, [transport, room, onStartMatch]);
 
   if (!room) {
     return (
@@ -285,11 +310,13 @@ export function RoomLobbyScreen({
             <Icon name="copy" className="h-4 w-4" />
           </button>
         </div>
-        {ONLINE_TRANSPORT === 'local' ? (
-          <p className="mt-2.5 inline-flex">
+        <p className="mt-2.5 inline-flex">
+          {transport.kind === 'socket' ? (
+            <Badge tone="green">{t.onlineServerBadge}</Badge>
+          ) : (
             <Badge tone="gold">{t.onlineDemoBadge}</Badge>
-          </p>
-        ) : null}
+          )}
+        </p>
       </div>
 
       {/* Host medallion */}
@@ -404,7 +431,7 @@ export function RoomLobbyScreen({
               <Icon name="cpu" className="h-5 w-5" />
               {t.onlineFillBots}
             </GhostButton>
-            <GoldButton onClick={handleStart} disabled={!readyToStart || playing}>
+            <GoldButton onClick={() => void handleStart()} disabled={!readyToStart || playing}>
               <Icon name="play" className="h-5 w-5" filled />
               {t.onlineStartMatch}
             </GoldButton>
@@ -429,7 +456,7 @@ export function RoomLobbyScreen({
           reducedMotion={reducedMotion}
           onDone={() => {
             setShowVs(false);
-            onStartMatch(plan);
+            if (startOutcome) onStartMatch(startOutcome);
           }}
         />
       ) : null}

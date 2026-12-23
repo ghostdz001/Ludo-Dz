@@ -130,6 +130,8 @@ function matchPayload(match: ServerMatch, events: GameEvent[]) {
       color: input.color,
       userId: match.seatUserByColor[input.color] ?? null,
       isBot: match.seatUserByColor[input.color] === undefined,
+      name: input.name,
+      characterId: input.characterId,
     })),
   };
 }

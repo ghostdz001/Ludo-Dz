@@ -49,7 +49,13 @@ import {
 import { LadderScreen } from './screens/LadderScreen';
 import { OnlineScreen } from './screens/OnlineScreen';
 import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
-import type { RoomStartSeat } from './online/rooms';
+import { RemoteGameScreen } from './screens/RemoteGameScreen';
+import {
+  localRoomTransport,
+  resolveRoomTransport,
+  type RoomTransport,
+  type TransportStartOutcome,
+} from './online/transport';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
@@ -103,6 +109,19 @@ export default function App() {
   const ladderStageRef = useRef<number | null>(null);
   /* Phase 3.7B: current room code + code parsed from a shared join link. */
   const [roomCode, setRoomCode] = useState<string | null>(null);
+  /* Phase 3.7C: resolved once (socket server, else local preview). */
+  const [transport, setTransport] = useState<RoomTransport | null>(null);
+  const [remoteMatch, setRemoteMatch] = useState<{ matchId: string; roomCode: string; isHost: boolean } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void resolveRoomTransport().then((resolvedTransport) => {
+      if (alive) setTransport(resolvedTransport);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [pendingJoinCode] = useState<string | null>(() => parseJoinCode(window.location.hash));
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
@@ -295,9 +314,21 @@ export default function App() {
   );
 
   const startMatchFromRoom = useCallback(
-    (plan: RoomStartSeat[]) => {
+    (outcome: TransportStartOutcome) => {
+      if (outcome.kind === 'socket') {
+        const active = transport ?? localRoomTransport;
+        const cached = active.cachedRoom();
+        setRemoteMatch({
+          matchId: outcome.matchId,
+          roomCode: roomCode ?? cached?.code ?? '',
+          isHost: cached ? cached.hostUserId === active.sessionUserId() : false,
+        });
+        setMatchId((n) => n + 1);
+        navigate('game');
+        return;
+      }
       launchMatch(
-        plan.map((seat, i) => ({
+        outcome.plan.map((seat, i) => ({
           id: `online-${i}`,
           color: seat.color,
           name: seat.name,
@@ -308,8 +339,14 @@ export default function App() {
         null,
       );
     },
-    [launchMatch],
+    [launchMatch, navigate, roomCode, transport],
   );
+
+  /* Phase 3.7C: leave a remote match back to its room lobby (seat kept). */
+  const exitRemoteMatch = useCallback(() => {
+    setRemoteMatch(null);
+    navigate(roomCode ? 'room' : 'online');
+  }, [navigate, roomCode]);
 
   const resetLadder = useCallback(() => {
     const prog = { cleared: 0 };
@@ -446,6 +483,7 @@ export default function App() {
             profileName={profile.name}
             characterId={selectedCharacter.id}
             initialCode={pendingJoinCode}
+            transport={transport ?? localRoomTransport}
             onRoomReady={enterRoom}
             onBack={() => navigate('home')}
           />
@@ -457,6 +495,7 @@ export default function App() {
               lang={lang}
               code={roomCode}
               reducedMotion={settings.reducedMotion}
+              transport={transport ?? localRoomTransport}
               onStartMatch={startMatchFromRoom}
               onExitRoom={exitRoom}
             />
@@ -466,6 +505,7 @@ export default function App() {
               profileName={profile.name}
               characterId={selectedCharacter.id}
               initialCode={pendingJoinCode}
+              transport={transport ?? localRoomTransport}
               onRoomReady={enterRoom}
               onBack={() => navigate('home')}
             />
@@ -519,7 +559,21 @@ export default function App() {
           />
         )}
         {screen === 'game' &&
-          (matchConfig ? (
+          (remoteMatch && transport ? (
+            <RemoteGameScreen
+              key={`remote-${remoteMatch.matchId}`}
+              t={t}
+              lang={lang}
+              transport={transport}
+              matchId={remoteMatch.matchId}
+              roomCode={remoteMatch.roomCode}
+              myUserId={transport.sessionUserId()}
+              isHost={remoteMatch.isHost}
+              reducedMotion={settings.reducedMotion}
+              onFinish={handleFinishMatch}
+              onExit={exitRemoteMatch}
+            />
+          ) : matchConfig ? (
             <GameScreen
               key={matchId}
               t={t}

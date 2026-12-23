@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ar, type Translations } from '../i18n/translations';
 import {
   canStartRoom,
@@ -181,7 +181,7 @@ describe('Phase 3.7B — local transport (cross-tab storage)', () => {
 });
 
 describe('Phase 3.7B — screens smoke', () => {
-  it('online hub creates a room and reports its code', () => {
+  it('online hub creates a room and reports its code', async () => {
     const onRoomReady = vi.fn();
     render(
       <OnlineScreen
@@ -193,7 +193,7 @@ describe('Phase 3.7B — screens smoke', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: new RegExp(t.onlineCreateButton) }));
-    expect(onRoomReady).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onRoomReady).toHaveBeenCalledTimes(1));
     const code = onRoomReady.mock.calls[0][0] as string;
     expect(code).toMatch(/^[A-Z0-9]{6}$/);
     expect(readLocalRoom()?.code).toBe(code);
