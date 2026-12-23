@@ -8,6 +8,7 @@ import {
   type LocalMatchConfig,
   type PlayerColor,
   DEFAULT_STATS,
+  type LadderProgress,
   type MatchStats,
   type PlayerProfile,
   type SelectionState,
@@ -23,6 +24,7 @@ const KEYS = {
   stats: 'ludo-dz:stats:v1',
   savedGame: 'ludo-dz:saved-game:v1',
   achievements: 'ludo-dz:achievements:v1',
+  ladder: 'ludo-dz:ladder:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -180,6 +182,17 @@ export function loadAchievements(): string[] {
 
 export function saveAchievements(ids: string[]): void {
   writeJson(KEYS.achievements, ids);
+}
+
+/** Phase 3.6C: ladder progress (stages cleared), sanitized on load. */
+export function loadLadder(): LadderProgress {
+  const merged = readJson<LadderProgress>(KEYS.ladder, { cleared: 0 });
+  const c = merged.cleared;
+  return { cleared: typeof c === 'number' && Number.isFinite(c) && c > 0 ? Math.floor(c) : 0 };
+}
+
+export function saveLadder(progress: LadderProgress): void {
+  writeJson(KEYS.ladder, progress);
 }
 
 /**

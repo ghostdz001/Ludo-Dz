@@ -20,6 +20,7 @@ import { buildTheme, themeCssVars } from './lib/theme';
 import {
   clearAllLocalData,
   loadAchievements,
+  loadLadder,
   loadLocalConfig,
   loadProfile,
   loadSavedGame,
@@ -28,6 +29,7 @@ import {
   loadStats,
   nextStatsAfterMatch,
   saveAchievements,
+  saveLadder,
   saveLocalConfig,
   saveProfile,
   saveSavedGame,
@@ -36,6 +38,15 @@ import {
   saveStats,
 } from './lib/storage';
 import { evaluateAchievements, getAchievement } from './lib/achievements';
+import {
+  LADDER_STAGES,
+  getQuickPreset,
+  ladderAiCharacterId,
+  nextCleared,
+  seatSlots,
+  type LadderStageDef,
+} from './lib/ladder';
+import { LadderScreen } from './screens/LadderScreen';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
@@ -52,7 +63,7 @@ import {
   type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder'];
 
 function screenFromHash(): ScreenId {
   const raw = window.location.hash.replace(/^#\/?/, '') as ScreenId;
@@ -76,6 +87,10 @@ export default function App() {
   const [achievements, setAchievements] = useState<string[]>(() => loadAchievements());
   const achievementsRef = useRef(achievements);
   const [toastIds, setToastIds] = useState<string[]>([]);
+  /* Phase 3.6C: ladder progress + the stage currently being played (if any). */
+  const [ladder, setLadder] = useState(() => loadLadder());
+  const ladderRef = useRef(ladder);
+  const ladderStageRef = useRef<number | null>(null);
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
   const [resumeState, setResumeState] = useState<GameState | null>(null);
@@ -132,6 +147,7 @@ export default function App() {
 
   useEffect(() => { statsRef.current = stats; }, [stats]);
   useEffect(() => { achievementsRef.current = achievements; }, [achievements]);
+  useEffect(() => { ladderRef.current = ladder; }, [ladder]);
 
   /* Achievement toast auto-dismiss */
   useEffect(() => {
@@ -173,8 +189,10 @@ export default function App() {
     [effectiveUnlocked],
   );
 
-  const handleStartMatch = useCallback(
-    (players: LocalPlayerConfig[]) => {
+  /** Phase 3.6C: shared match launcher; ladderIndex=null for free matches. */
+  const launchMatch = useCallback(
+    (players: LocalPlayerConfig[], ladderIndex: number | null) => {
+      ladderStageRef.current = ladderIndex;
       setMatchConfig(
         players.map((p) => ({
           color: p.color,
@@ -191,6 +209,64 @@ export default function App() {
     [navigate],
   );
 
+  const handleStartMatch = useCallback(
+    (players: LocalPlayerConfig[]) => launchMatch(players, null),
+    [launchMatch],
+  );
+
+  /** Build LocalPlayerConfig rows for a seat plan (human = profile seat). */
+  const buildSquad = useCallback(
+    (aiDifficulties: LadderStageDef['aiDifficulties'], stageIndex: number): LocalPlayerConfig[] => {
+      const humanName = profile.name.trim() || 'لاعب';
+      return seatSlots(aiDifficulties).map((slot, seat) => {
+        if (slot.kind === 'human') {
+          return {
+            id: 'ladder-human',
+            color: slot.color,
+            name: humanName,
+            kind: 'human' as const,
+            characterId: selectedCharacter.id,
+          };
+        }
+        const cid = ladderAiCharacterId(stageIndex, seat - 1, selectedCharacter.id);
+        return {
+          id: `ladder-ai-${seat}`,
+          color: slot.color,
+          name: getCharacterById(cid).name[lang],
+          kind: 'ai' as const,
+          aiDifficulty: slot.aiDifficulty ?? 'medium',
+          characterId: cid,
+        };
+      });
+    },
+    [lang, profile.name, selectedCharacter.id],
+  );
+
+  const startLadderStage = useCallback(
+    (stageIndex: number) => {
+      const def = LADDER_STAGES[stageIndex];
+      if (!def) return;
+      launchMatch(buildSquad(def.aiDifficulties, stageIndex), stageIndex);
+    },
+    [buildSquad, launchMatch],
+  );
+
+  const startQuickPreset = useCallback(
+    (presetId: string) => {
+      const def = getQuickPreset(presetId);
+      if (!def) return;
+      launchMatch(buildSquad(def.aiDifficulties, 0), null);
+    },
+    [buildSquad, launchMatch],
+  );
+
+  const resetLadder = useCallback(() => {
+    const prog = { cleared: 0 };
+    ladderRef.current = prog;
+    setLadder(prog);
+    saveLadder(prog);
+  }, []);
+
   const handleContinueMatch = useCallback(() => {
     if (!savedGame) return;
     setMatchConfig(
@@ -202,6 +278,7 @@ export default function App() {
         aiDifficulty: p.aiDifficulty,
       })),
     );
+    ladderStageRef.current = null;
     setResumeState(savedGame);
     setMatchId((n) => n + 1);
     navigate('game');
@@ -226,6 +303,20 @@ export default function App() {
       saveAchievements(nextUnlocked);
       setToastIds(fresh);
     }
+    /* Phase 3.6C: a ladder stage clears only by finishing it as a win. */
+    const ladderIndex = ladderStageRef.current;
+    ladderStageRef.current = null;
+    if (ladderIndex !== null) {
+      const fh = result.players.find((pl) => pl.kind === 'human');
+      const won = fh !== undefined && result.winnerColor === fh.color;
+      const cleared = nextCleared(ladderRef.current.cleared, ladderIndex, won);
+      if (cleared !== ladderRef.current.cleared) {
+        const prog = { cleared };
+        ladderRef.current = prog;
+        setLadder(prog);
+        saveLadder(prog);
+      }
+    }
     saveSavedGame(null);
     setSavedGame(null);
   }, []);
@@ -236,6 +327,7 @@ export default function App() {
         saveSavedGame(null);
         setSavedGame(null);
       }
+      ladderStageRef.current = null;
       navigate('home');
     },
     [navigate],
@@ -253,6 +345,9 @@ export default function App() {
     setAchievements([]);
     achievementsRef.current = [];
     setToastIds([]);
+    setLadder({ cleared: 0 });
+    ladderRef.current = { cleared: 0 };
+    ladderStageRef.current = null;
     setSavedGame(null);
     setResumeState(null);
     setMatchConfig(null);
@@ -284,7 +379,16 @@ export default function App() {
             onContinueMatch={handleContinueMatch}
           />
         )}
-        {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} />}
+        {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} onQuickMatch={startQuickPreset} />}
+        {screen === 'ladder' && (
+          <LadderScreen
+            t={t}
+            cleared={ladder.cleared}
+            onStartStage={startLadderStage}
+            onReset={resetLadder}
+            onBack={() => navigate('modes')}
+          />
+        )}
         {screen === 'characters' && (
           <CharactersScreen
             t={t}
@@ -351,7 +455,7 @@ export default function App() {
               onExit={handleExitGame}
             />
           ) : (
-            <ModesScreen t={t} onNavigate={navigate} />
+            <ModesScreen t={t} onNavigate={navigate} onQuickMatch={startQuickPreset} />
           ))}
       </Layout>
       {toastIds.length > 0 ? (

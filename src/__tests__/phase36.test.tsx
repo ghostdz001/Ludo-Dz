@@ -15,6 +15,10 @@ import {
 import { DEFAULT_STATS, type MatchStats } from '../lib/types';
 import type { MatchResult } from '../game/types';
 import { CHARACTERS, getCharacterById } from '../data/characters';
+import { LADDER_STAGES, QUICK_PRESETS, getQuickPreset, ladderAiCharacterId, nextCleared, seatSlots } from '../lib/ladder';
+import { PLAYER_COLOR_ORDER } from '../lib/types';
+import { loadLadder, saveLadder } from '../lib/storage';
+import { ar } from '../i18n/translations';
 import { ENVIRONMENTS } from '../data/environments';
 import { WILAYAS } from '../data/wilayas';
 
@@ -220,5 +224,78 @@ describe('Phase 3.6B — new content (Annaba & Aurès)', () => {
     const accessories = CHARACTERS.map((c) => c.accessory);
     expect(new Set(accessories).size).toBe(accessories.length);
     expect(CHARACTERS.length).toBeGreaterThanOrEqual(15);
+  });
+});
+
+
+describe('Phase 3.6C — ladder seat plans', () => {
+  it('builds human-first plans with ordered unique colours', () => {
+    const plan = seatSlots(['easy', 'hard']);
+    expect(plan).toHaveLength(3);
+    expect(plan[0].kind).toBe('human');
+    expect(plan.map((s) => s.color)).toEqual(PLAYER_COLOR_ORDER.slice(0, 3));
+    expect(plan.slice(1).every((s) => s.kind === 'ai')).toBe(true);
+    expect(plan[1].aiDifficulty).toBe('easy');
+    expect(plan[2].aiDifficulty).toBe('hard');
+  });
+
+  it('defines six valid stages with unique ids and translated texts', () => {
+    expect(LADDER_STAGES).toHaveLength(6);
+    expect(new Set(LADDER_STAGES.map((s) => s.id)).size).toBe(6);
+    for (const stage of LADDER_STAGES) {
+      const seats = seatSlots(stage.aiDifficulties);
+      expect(seats.length).toBe(stage.aiDifficulties.length + 1);
+      expect(seats.length).toBeGreaterThanOrEqual(2);
+      expect(seats.length).toBeLessThanOrEqual(4);
+      expect(ar[stage.titleKey].trim()).not.toBe('');
+      expect(ar[stage.descKey].trim()).not.toBe('');
+    }
+    // The ladder escalates: the final stage is a full table.
+    expect(LADDER_STAGES[5].aiDifficulties).toHaveLength(3);
+    expect(LADDER_STAGES[0].aiDifficulties).toEqual(['easy']);
+  });
+
+  it('advances cleared only on a win, never decreases, and clamps at the end', () => {
+    expect(nextCleared(0, 0, true)).toBe(1);
+    expect(nextCleared(0, 0, false)).toBe(0);
+    expect(nextCleared(3, 1, true)).toBe(3); // replaying an old stage
+    expect(nextCleared(2, 2, true)).toBe(3);
+    expect(nextCleared(5, 5, true)).toBe(6);
+    expect(nextCleared(6, 5, true)).toBe(6); // clamped at stage count
+  });
+
+  it('picks deterministic AI characters that exclude the human character', () => {
+    const first = ladderAiCharacterId(2, 1, 'fares-alger');
+    expect(first).toBe(ladderAiCharacterId(2, 1, 'fares-alger'));
+    expect(first).not.toBe('fares-alger');
+    expect(getCharacterById(first).id).toBe(first);
+  });
+
+  it('defines three valid quick presets (exactly one human seat each)', () => {
+    expect(QUICK_PRESETS).toHaveLength(3);
+    expect(new Set(QUICK_PRESETS.map((p) => p.id)).size).toBe(3);
+    for (const preset of QUICK_PRESETS) {
+      const plan = seatSlots(preset.aiDifficulties);
+      expect(plan.filter((s) => s.kind === 'human')).toHaveLength(1);
+      expect(plan.length).toBeGreaterThanOrEqual(2);
+      expect(plan.length).toBeLessThanOrEqual(4);
+      expect(ar[preset.titleKey].trim()).not.toBe('');
+      expect(ar[preset.descKey].trim()).not.toBe('');
+    }
+    expect(getQuickPreset('quick-hard')?.aiDifficulties).toEqual(['hard']);
+    expect(getQuickPreset('nope')).toBeUndefined();
+  });
+
+  it('sanitizes ladder storage (old/invalid values become 0)', () => {
+    const KEY = 'ludo-dz:ladder:v1';
+    expect(loadLadder()).toEqual({ cleared: 0 });
+    localStorage.setItem(KEY, JSON.stringify({ cleared: 4.9 }));
+    expect(loadLadder()).toEqual({ cleared: 4 });
+    localStorage.setItem(KEY, JSON.stringify({ cleared: -2 }));
+    expect(loadLadder()).toEqual({ cleared: 0 });
+    localStorage.setItem(KEY, JSON.stringify({ cleared: 'three' }));
+    expect(loadLadder()).toEqual({ cleared: 0 });
+    saveLadder({ cleared: 3 });
+    expect(loadLadder()).toEqual({ cleared: 3 });
   });
 });

@@ -1,6 +1,6 @@
 /** Shared Phase 1 models. The Phase 2 game engine will build on these. */
 
-export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game';
+export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game' | 'ladder';
 
 /** Phase 2 selection state: the chosen character + permanently unlocked ids. */
 export interface SelectionState {
@@ -63,6 +63,11 @@ export interface MatchStats {
   bestStreak: number;
   /** Fastest human win duration (ms); 0 = no win recorded yet. */
   fastestWinMs: number;
+}
+
+/** Phase 3.6C: CPU ladder progress (number of stages cleared). */
+export interface LadderProgress {
+  cleared: number;
 }
 
 export const DEFAULT_STATS: MatchStats = {
