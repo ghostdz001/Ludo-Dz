@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 
 const PIPS: Record<number, string[]> = {
@@ -19,12 +20,50 @@ const POS: Record<string, string> = {
   br: 'bottom-[18%] right-[18%]',
 };
 
-/** Animated dice. Colours come from the active character theme (Phase 2). */
+/**
+ * Minimum pointer travel (CSS px) that counts as a deliberate
+ * drag/flick of the dice (Phase 3.5A.1, kept in 3.5A.2). Shorter
+ * touches are accidental: they never roll (they only wiggle the dice).
+ */
+export const DICE_DRAG_THRESHOLD_PX = 32;
+
+const MAX_DRAG_OFFSET_PX = 64;
+/** Touch drags lift the dice above the fingertip so it stays visible. */
+const TOUCH_LIFT_PX = -54;
+/** Resting spots stay within this % of the dice size around the centre. */
+const REST_RANGE_PCT = 42;
+
+interface DragState {
+  dx: number;
+  dy: number;
+  /** Extra Z-rotation (deg) from drag direction + flick velocity. */
+  rz: number;
+}
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+/**
+ * Physical in-board dice (Phase 3.5A.2c revision — "the dice must move").
+ *
+ * - Grabbing (touch/mouse) drags the dice with the pointer (touch
+ *   drags float above the fingertip), tilting in 3D by drag direction
+ *   and flick velocity. Window-level listeners keep tracking even if
+ *   pointer capture is unavailable (e.g. inside preview iframes).
+ * - Releasing after a deliberate drag/flick triggers exactly one roll
+ *   (`onClick`); the face then plays a fast tumble (`.ludo-dice-rolling`)
+ *   while the engine hook cycles cosmetic faces and settles on the true
+ *   value, and the dice lands at a **new resting spot near the centre**
+ *   every roll (random offset within REST_RANGE_PCT of its own size) —
+ *   it never sits statically in the same place between rolls.
+ * - A short tap only wiggles the dice (no roll) for tactile feedback.
+ * - Keyboard: Enter/Space rolls; the same random landing applies.
+ */
 export function Dice({
   value,
   rolling = false,
   disabled = false,
   label,
+  hint,
   onClick,
   className,
 }: {
@@ -32,32 +71,224 @@ export function Dice({
   rolling?: boolean;
   disabled?: boolean;
   label: string;
+  /** Accessible hint appended to the aria-label (drag instruction). */
+  hint?: string;
   onClick?: () => void;
   className?: string;
 }) {
   const shown = value ?? 6;
+  const interactive = !!onClick && !disabled && !rolling;
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const lastRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const velocityRef = useRef(0);
+  const rolledRef = useRef(false);
+  const pointerTypeRef = useRef<string>('mouse');
+  const timersRef = useRef<number[]>([]);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [returning, setReturning] = useState(false);
+  const [wiggle, setWiggle] = useState(false);
+  /** Random near-centre resting offset (percent of dice size). */
+  const [rest, setRest] = useState({ x: 0, y: 0 });
+
+  /* Every roll (drag, keyboard or AI) lands at a fresh near-centre spot. */
+  useEffect(() => {
+    if (rolling) {
+      setRest({
+        x: (Math.random() * 2 - 1) * REST_RANGE_PCT,
+        y: (Math.random() * 2 - 1) * REST_RANGE_PCT,
+      });
+    }
+  }, [rolling]);
+
+  useEffect(() => () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+  }, []);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  const tiltFor = (dx: number, dy: number): DragState => ({
+    dx,
+    dy,
+    rz: clamp(dx * 0.18 + velocityRef.current * 26, -30, 30),
+  });
+
+  /** Ease the dice back to its resting spot with a soft bounce. */
+  const snapBack = (from: DragState | null) => {
+    startRef.current = null;
+    lastRef.current = null;
+    setDrag(from);
+    setReturning(true);
+    clearTimers();
+    timersRef.current.push(
+      window.setTimeout(() => setDrag(null), 30),
+      window.setTimeout(() => setReturning(false), 500),
+    );
+  };
+
+  const moveClient = (clientX: number, clientY: number) => {
+    const start = startRef.current;
+    if (!start || !interactive) return;
+    const now = performance.now();
+    const last = lastRef.current;
+    if (last) {
+      const dt = Math.max(now - last.t, 1);
+      const inst = Math.hypot(clientX - last.x, clientY - last.y) / dt; // px/ms
+      velocityRef.current = velocityRef.current * 0.65 + inst * 0.35;
+      lastRef.current = { x: clientX, y: clientY, t: now };
+    }
+    setDrag(
+      tiltFor(
+        clamp(clientX - start.x, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+        clamp(clientY - start.y, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+      ),
+    );
+  };
+
+  const upClient = (clientX: number, clientY: number) => {
+    const start = startRef.current;
+    if (!start) return;
+    const rawDx = clientX - start.x;
+    const rawDy = clientY - start.y;
+    const dist = Math.hypot(rawDx, rawDy);
+    const finalDrag = tiltFor(
+      clamp(rawDx, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+      clamp(rawDy, -MAX_DRAG_OFFSET_PX, MAX_DRAG_OFFSET_PX),
+    );
+    const shouldRoll = interactive && dist >= DICE_DRAG_THRESHOLD_PX && !rolledRef.current;
+    if (shouldRoll && onClick) {
+      rolledRef.current = true;
+      onClick();
+    } else if (interactive && !rolledRef.current) {
+      // Short tap: lively wiggle feedback, but never a roll.
+      setWiggle(true);
+      timersRef.current.push(window.setTimeout(() => setWiggle(false), 320));
+    }
+    snapBack(finalDrag);
+  };
+
+  const cancelDrag = () => {
+    if (startRef.current) snapBack(drag);
+  };
+
+  const moveRef = useRef(moveClient);
+  moveRef.current = moveClient;
+  const upRef = useRef(upClient);
+  upRef.current = upClient;
+  const cancelRef = useRef(cancelDrag);
+  cancelRef.current = cancelDrag;
+
+  /* Track the pointer on the window too, so dragging keeps following
+     the finger even if pointer capture is unavailable. */
+  useEffect(() => {
+    if (!drag) return;
+    const onMove = (e: PointerEvent) => moveRef.current(e.clientX, e.clientY);
+    const onUp = (e: PointerEvent) => upRef.current(e.clientX, e.clientY);
+    const onCancel = () => cancelRef.current();
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+  }, [drag !== null]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || startRef.current) return;
+    clearTimers();
+    setReturning(false);
+    setWiggle(false);
+    pointerTypeRef.current = e.pointerType || 'mouse';
+    startRef.current = { x: e.clientX, y: e.clientY };
+    lastRef.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+    velocityRef.current = 0;
+    rolledRef.current = false;
+    setDrag({ dx: 0, dy: 0, rz: 0 });
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* pointer capture unsupported — window listeners keep tracking */
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!interactive || !onClick) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
+  const ariaLabel = `${label}: ${value ?? '—'}${interactive && hint ? ` — ${hint}` : ''}`;
+  const lift = drag && pointerTypeRef.current === 'touch' ? TOUCH_LIFT_PX : 0;
+
+  const transform = drag
+    ? `translate(${drag.dx}px, ${drag.dy + lift}px) perspective(520px) ` +
+      `rotateX(${clamp(-drag.dy * 0.32, -24, 24)}deg) ` +
+      `rotateY(${clamp(drag.dx * 0.32, -24, 24)}deg) ` +
+      `rotate(${drag.rz}deg) scale(1.06)`
+    : `translate(${rest.x}%, ${rest.y}%)`;
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled || !onClick}
-      aria-label={`${label}: ${value ?? '—'}`}
+    <div
+      role="button"
+      tabIndex={interactive ? 0 : -1}
+      aria-label={ariaLabel}
+      aria-disabled={interactive ? undefined : true}
+      title={hint}
+      onPointerDown={handlePointerDown}
+      onPointerMove={(e) => moveClient(e.clientX, e.clientY)}
+      onPointerUp={(e) => upClient(e.clientX, e.clientY)}
+      onPointerCancel={cancelDrag}
+      onKeyDown={handleKeyDown}
       className={cn(
-        'relative h-20 w-20 shrink-0 rounded-[1.3rem] shadow-dz-glow transition',
-        rolling && 'animate-dice-tumble',
-        onClick && !disabled && 'hover:brightness-105 active:scale-95',
-        (disabled || !onClick) && 'cursor-default',
+        'ludo-dice relative h-24 w-24 shrink-0 touch-none select-none sm:h-28 sm:w-28',
+        interactive && 'cursor-grab active:cursor-grabbing hover:brightness-105',
+        drag && 'cursor-grabbing',
+        !interactive && 'cursor-default',
         className,
       )}
-      style={{ background: 'var(--theme-dice-bg, #FFFDF6)' }}
+      style={{
+        touchAction: 'none',
+        transform,
+        transition: returning
+          ? 'transform 460ms cubic-bezier(.2, 1.45, .36, 1)'
+          : drag
+            ? undefined
+            : 'transform 480ms cubic-bezier(.2, 1.4, .36, 1)',
+      }}
     >
-      {(PIPS[shown] ?? PIPS[6]).map((pos) => (
-        <span
-          key={pos}
-          className={cn('absolute h-[18%] w-[18%] rounded-full shadow-inner', POS[pos])}
-          style={{ background: 'var(--theme-dice-dot, #D21034)' }}
-        />
-      ))}
-    </button>
+      {/* Face (tumbles independently while the engine rolls) */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          'ludo-dice-face absolute inset-0 rounded-[1.6rem]',
+          rolling && 'ludo-dice-rolling',
+          !rolling && wiggle && 'ludo-dice-wiggle',
+        )}
+        style={{
+          background: 'var(--theme-dice-bg, #FFFDF6)',
+          boxShadow:
+            'inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -6px 10px rgba(0,0,0,0.18), inset -4px 0 8px rgba(0,0,0,0.08), 0 12px 24px rgba(0,0,0,0.45)',
+        }}
+      >
+        {/* Glossy 3D face shading */}
+        <span className="pointer-events-none absolute inset-0 rounded-[1.6rem] bg-gradient-to-br from-white/45 via-transparent to-black/15" />
+        {(PIPS[shown] ?? PIPS[6]).map((pos) => (
+          <span
+            key={pos}
+            className={cn('pointer-events-none absolute h-[19%] w-[19%] rounded-full', POS[pos])}
+            style={{
+              background: 'var(--theme-dice-dot, #D21034)',
+              boxShadow: 'inset 0 2px 3px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.5)',
+            }}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

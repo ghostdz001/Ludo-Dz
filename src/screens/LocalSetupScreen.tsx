@@ -27,7 +27,7 @@ const COLOR_LABEL: Record<PlayerColor, keyof Translations> = {
 };
 
 const selectCls =
-  'w-full appearance-none rounded-xl border border-cream-100/15 bg-night-950/70 px-3 py-2.5 text-sm font-bold text-cream-50 focus:border-[var(--theme-accent)] disabled:opacity-50';
+  'w-full appearance-none rounded-xl border border-cream-100/15 bg-night-950/70 px-3 py-2.5 text-base font-bold text-cream-50 focus:border-[var(--theme-accent)] disabled:opacity-50';
 
 export function LocalSetupScreen({
   t,
@@ -179,8 +179,9 @@ export function LocalSetupScreen({
                           value={player.name}
                           maxLength={24}
                           onChange={(e) => patchSeat(i, { name: e.target.value })}
+                          onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })}
                           placeholder={t.playerNamePlaceholder}
-                          className="w-full rounded-xl border border-cream-100/15 bg-night-950/70 px-3.5 py-2.5 font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-[var(--theme-accent)]"
+                          className="w-full rounded-xl border border-cream-100/15 bg-night-950/70 px-3.5 py-2.5 text-base font-bold text-cream-50 placeholder:text-cream-200/40 focus:border-[var(--theme-accent)]"
                         />
                       </div>
                       <span className="text-sm font-extrabold" style={{ color: colorHex(player.color) }}>
@@ -190,7 +191,7 @@ export function LocalSetupScreen({
 
                     <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
                       <div>
-                        <p className="mb-1.5 text-[11px] font-black tracking-wide text-cream-200/60">{t.setupKindLabel}</p>
+                        <p className="mb-1.5 text-xs font-black tracking-wide text-cream-200/60">{t.setupKindLabel}</p>
                         <div className="grid grid-cols-2 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.setupKindLabel}>
                           {(['human', 'ai'] as SeatKind[]).map((kind) => (
                             <button
@@ -213,7 +214,7 @@ export function LocalSetupScreen({
                         </div>
                       </div>
                       <div>
-                        <label htmlFor={`hero-${player.color}`} className="mb-1.5 block text-[11px] font-black tracking-wide text-cream-200/60">
+                        <label htmlFor={`hero-${player.color}`} className="mb-1.5 block text-xs font-black tracking-wide text-cream-200/60">
                           {t.seatCharacterLabel}
                         </label>
                         <select
@@ -236,7 +237,7 @@ export function LocalSetupScreen({
 
                     {player.kind === 'ai' ? (
                       <div className="mt-3">
-                        <p className="mb-1.5 text-[11px] font-black tracking-wide text-cream-200/60">{t.aiDifficultyLabel}</p>
+                        <p className="mb-1.5 text-xs font-black tracking-wide text-cream-200/60">{t.aiDifficultyLabel}</p>
                         <div className="grid grid-cols-3 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.aiDifficultyLabel}>
                           {DIFFICULTIES.map((d) => (
                             <button
@@ -319,7 +320,7 @@ export function LocalSetupScreen({
                 <CharacterArt character={hostCharacter} />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-black tracking-wide text-[var(--theme-accent)]">{t.setupHostLabel}</p>
+                <p className="text-xs font-black tracking-wide text-[var(--theme-accent)]">{t.setupHostLabel}</p>
                 <p className="truncate text-sm font-extrabold text-cream-50">{hostCharacter.name[lang]}</p>
               </div>
             </div>

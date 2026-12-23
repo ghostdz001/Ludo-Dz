@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { PLAYER_COLOR_ORDER, type PlayerColor } from '../lib/types';
 import {
-  BASE_SLOTS,
   CENTER_COORD,
   FINISH_SLOTS,
   HOME_LANE_COORDS,
@@ -14,6 +13,7 @@ import {
 import { PLAYER_HEX } from '../game/constants';
 import { legalMoves } from '../game/engine';
 import type { GameState } from '../game/types';
+import { BOARD_HIT_RADIUS_UNITS } from '../lib/responsive';
 import { cn } from '../lib/cn';
 
 const CELL = 40;
@@ -36,9 +36,42 @@ function starPolygon(cx: number, cy: number, r: number): string {
   return pts.join(' ');
 }
 
-const CLUSTER_OFFSETS: Array<[number, number]> = [
-  [0, 0], [-11, -9], [11, -9], [-11, 10], [11, 10], [0, -13], [-13, 2], [13, 2], [0, 13],
+/**
+ * Shared-cell mini cluster offsets (visual only). Kept tight so that
+ * offset + shrunk token radius (10) never exceeds the 20-unit cell
+ * half-size — tokens on a shared cell stay inside their own cell.
+ */
+export const CLUSTER_OFFSETS: Array<[number, number]> = [
+  [0, 0], [-7, -6], [7, -6], [-7, 6], [7, 6], [0, -8], [-8, 1], [8, 1], [0, 8],
 ];
+
+/**
+ * Visual base (home-yard) token spots — Phase 3.5A.1.
+ * The engine's BASE_SLOTS (grid coordinates) are untouched; these
+ * unit-space centres place the four white yard circles and the four
+ * tokens well inside the yard's inner panel (48..192 local units):
+ * every spot keeps a full slot radius (20) plus margin from the panel
+ * edge, so no token or slot circle protrudes outside the yard panel.
+ */
+export const BASE_TOKEN_RADIUS = 14;
+export const BASE_SLOT_RADIUS = 20;
+
+const YARD_ORIGIN: Record<PlayerColor, readonly [number, number]> = {
+  red: [0, 0],
+  green: [360, 0],
+  blue: [0, 360],
+  yellow: [360, 360],
+};
+
+const BASE_SPOT_LOCAL: ReadonlyArray<readonly [number, number]> = [
+  [72, 72], [168, 72], [72, 168], [168, 168],
+];
+
+export function visualBaseSpot(color: PlayerColor, tokenIndex: number): { x: number; y: number } {
+  const [ox, oy] = YARD_ORIGIN[color];
+  const [lx, ly] = BASE_SPOT_LOCAL[tokenIndex] ?? BASE_SPOT_LOCAL[0];
+  return { x: ox + lx, y: oy + ly };
+}
 
 export interface AnimToken {
   color: PlayerColor;
@@ -52,9 +85,7 @@ export function LudoBoard({
   animToken,
   captureFlashTrackIndex,
   tokenLabel,
-  moveLabel,
   onTokenClick,
-  onDestinationClick,
   className,
 }: {
   state: GameState;
@@ -62,9 +93,7 @@ export function LudoBoard({
   animToken: AnimToken | null;
   captureFlashTrackIndex: number | null;
   tokenLabel: string;
-  moveLabel: string;
   onTokenClick: (color: PlayerColor, tokenIndex: number) => void;
-  onDestinationClick: (tokenIndex: number) => void;
   className?: string;
 }) {
   const current = state.players[state.currentPlayerIndex];
@@ -93,7 +122,8 @@ export function LudoBoard({
             ? animToken.progress
             : token.progress;
         const pos = positionForProgress(token.color, token.tokenIndex, progress);
-        const { cx, cy } = cellCenter(pos.coord);
+        const baseSpot = pos.zone === 'base' ? visualBaseSpot(token.color, token.tokenIndex) : null;
+        const { cx, cy } = baseSpot ? { cx: baseSpot.x, cy: baseSpot.y } : cellCenter(pos.coord);
         const key = `${pos.zone}:${coordKey(pos.coord)}`;
         const list = groups.get(key) ?? [];
         const slot = list.length;
@@ -104,7 +134,7 @@ export function LudoBoard({
           tokenIndex: token.tokenIndex,
           x: cx + (shared ? dx : 0),
           y: cy + (shared ? dy : 0),
-          r: pos.zone === 'finished' ? 11 : 15,
+          r: pos.zone === 'base' ? BASE_TOKEN_RADIUS : pos.zone === 'finished' ? 11 : 15,
         };
         list.push(entry);
         groups.set(key, list);
@@ -112,7 +142,7 @@ export function LudoBoard({
       }
     }
     for (const list of groups.values()) {
-      if (list.length > 1) for (const e of list) e.r = Math.min(e.r, 11);
+      if (list.length > 1) for (const e of list) e.r = Math.min(e.r, 10);
     }
     return entries;
   }, [state, animToken]);
@@ -126,7 +156,7 @@ export function LudoBoard({
   return (
     <svg
       viewBox={`0 0 ${SIZE} ${SIZE}`}
-      className={cn('h-auto w-full select-none', className)}
+      className={cn('h-auto w-full select-none [touch-action:manipulation]', className)}
       role="img"
       aria-label="Ludo board"
     >
@@ -146,9 +176,12 @@ export function LudoBoard({
           <g key={color}>
             <rect x={bx} y={by} width={240} height={240} fill={PLAYER_HEX[color].main} />
             <rect x={bx + 48} y={by + 48} width={144} height={144} rx={20} fill="#FFFDF6" stroke="#B8A77E" strokeWidth={1.5} />
-            {BASE_SLOTS[color].map(([gx, gy]) => (
-              <circle key={`${gx}-${gy}`} cx={gx * CELL + 20} cy={gy * CELL + 20} r={21} fill={PLAYER_HEX[color].soft} stroke={PLAYER_HEX[color].dark} strokeWidth={2} />
-            ))}
+            {[0, 1, 2, 3].map((slot) => {
+              const spot = visualBaseSpot(color, slot);
+              return (
+                <circle key={slot} cx={spot.x} cy={spot.y} r={BASE_SLOT_RADIUS} fill={PLAYER_HEX[color].soft} stroke={PLAYER_HEX[color].dark} strokeWidth={2} />
+              );
+            })}
           </g>
         );
       })}
@@ -251,7 +284,7 @@ export function LudoBoard({
             }
           >
             {isMovable ? (
-              <circle r={entry.r + 6} fill="none" stroke="#C99327" strokeWidth={isSelected ? 5 : 3.5} className="animate-pulse" />
+              <circle r={entry.r + 5} fill="none" stroke="#C99327" strokeWidth={isSelected ? 5 : 3.5} className="animate-pulse" />
             ) : null}
             <circle cy={3} r={entry.r} fill="#000" opacity={0.18} />
             <circle r={entry.r} fill={hex.main} stroke={hex.dark} strokeWidth={2.6} />
@@ -263,29 +296,11 @@ export function LudoBoard({
             >
               {entry.tokenIndex + 1}
             </text>
+            {isMovable ? <circle r={BOARD_HIT_RADIUS_UNITS} fill="transparent" /> : null}
           </g>
         );
       })}
 
-      {/* Destination click targets (above tokens) */}
-      {destinations.map((d) => (
-        <g
-          key={`dest-${d.cx}-${d.cy}`}
-          role="button"
-          tabIndex={0}
-          aria-label={`${moveLabel} ${tokenLabel} ${d.tokenIndex + 1}`}
-          style={{ cursor: 'pointer' }}
-          onClick={() => onDestinationClick(d.tokenIndex)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onDestinationClick(d.tokenIndex);
-            }
-          }}
-        >
-          <circle cx={d.cx} cy={d.cy} r={21} fill="transparent" />
-        </g>
-      ))}
     </svg>
   );
 }
