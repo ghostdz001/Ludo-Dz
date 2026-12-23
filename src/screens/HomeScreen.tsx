@@ -9,6 +9,7 @@ import { EnvironmentArt } from '../components/EnvironmentArt';
 import { DzFlagStrip } from '../components/BrandLogo';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, GhostButton, Panel } from '../components/ui';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { cn } from '../lib/cn';
 
 /** Purely decorative die shown in the hero (not a game control). */
@@ -90,6 +91,7 @@ export function HomeScreen({
                 {t.continueMatch}
               </GhostButton>
             ) : null}
+            <InstallAppButton t={t} />
           </div>
 
           <ul className="mt-8 flex flex-wrap gap-2.5" aria-label={t.brandSub}>

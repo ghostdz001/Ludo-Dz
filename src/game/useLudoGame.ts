@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlayerColor } from '../lib/types';
+import type { GameSpeed, PlayerColor } from '../lib/types';
 import { chooseAIMove } from './ai';
 import { trackIndexForProgress } from './board';
 import { applyMove, applyRoll, advanceTurn, createGame, legalMoves, rollDice } from './engine';
@@ -10,12 +10,24 @@ import { playCapture, playClick, playDice, playHome, playStep, playWin } from '.
 
 export type MessageKey = 'msgSix' | 'msgCapture' | 'msgFinish' | 'msgThreeSix' | 'msgNoMoves' | null;
 
+/** Animation pacing multiplier per speed setting (Phase 3.5B). */
+export function speedFactorFor(speed: GameSpeed): number {
+  return speed === 'slow' ? 1.5 : speed === 'fast' ? 0.5 : 1;
+}
+
+export interface LastMovedToken {
+  color: PlayerColor;
+  tokenIndex: number;
+}
+
 interface UseLudoGameOptions {
   config: PlayerConfigInput[];
   initialState?: GameState | null;
   sound: boolean;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Phase 3.5B pacing; reduced-motion timings stay minimal regardless. */
+  speed?: GameSpeed;
   paused: boolean;
   onFinish: (result: MatchResult) => void;
   onSave: (state: GameState | null) => void;
@@ -28,7 +40,7 @@ interface UseLudoGameOptions {
  * after the token animation finishes, and busy/generation guards make
  * double-actions and stale timers impossible.
  */
-export function useLudoGame({ config, initialState, sound, haptics, reducedMotion, paused, onFinish, onSave }: UseLudoGameOptions) {
+export function useLudoGame({ config, initialState, sound, haptics, reducedMotion, speed = 'normal', paused, onFinish, onSave }: UseLudoGameOptions) {
   const [state, setState] = useState<GameState>(() => initialState ?? createGame(config));
   const [busy, setBusy] = useState(false);
   const [rolling, setRolling] = useState(false);
@@ -36,6 +48,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
   const [selectedToken, setSelectedToken] = useState<number | null>(null);
   const [animToken, setAnimToken] = useState<AnimToken | null>(null);
   const [captureFlash, setCaptureFlash] = useState<number | null>(null);
+  const [lastMoved, setLastMoved] = useState<LastMovedToken | null>(null);
   const [messageKey, setMessageKey] = useState<MessageKey>(null);
 
   const stateRef = useRef(state);
@@ -52,6 +65,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
   const soundRef = useRef(sound);
   const hapticsRef = useRef(haptics);
   const reducedRef = useRef(reducedMotion);
+  const speedRef = useRef(speed);
 
   useEffect(() => { pausedRef.current = paused; }, [paused]);
   useEffect(() => { configRef.current = config; }, [config]);
@@ -60,6 +74,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
   useEffect(() => { soundRef.current = sound; }, [sound]);
   useEffect(() => { hapticsRef.current = haptics; }, [haptics]);
   useEffect(() => { reducedRef.current = reducedMotion; }, [reducedMotion]);
+  useEffect(() => { speedRef.current = speed; }, [speed]);
 
   const commit = useCallback((next: GameState) => {
     stateRef.current = next;
@@ -109,11 +124,12 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
     const finalValue = rollDice(Math.random);
 
     if (!reducedRef.current) {
+      const cycleMs = Math.max(45, Math.round(85 * speedFactorFor(speedRef.current)));
       diceIntervalRef.current = window.setInterval(() => {
         setDisplayDice(1 + Math.floor(Math.random() * 6));
-      }, 85);
+      }, cycleMs);
     }
-    await wait(reducedRef.current ? 220 : 650);
+    await wait(reducedRef.current ? 220 : Math.round(650 * speedFactorFor(speedRef.current)));
     if (diceIntervalRef.current) {
       window.clearInterval(diceIntervalRef.current);
       diceIntervalRef.current = undefined;
@@ -151,7 +167,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
       if (gen !== generationRef.current) return;
       setAnimToken({ color: move.color, tokenIndex, progress: p });
       if (soundRef.current) playStep();
-      await wait(reducedRef.current ? 50 : 185);
+      await wait(reducedRef.current ? 50 : Math.round(185 * speedFactorFor(speedRef.current)));
       if (gen !== generationRef.current) return;
     }
 
@@ -161,20 +177,21 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
       if (hapticsRef.current) {
         try { navigator.vibrate?.(35); } catch { /* unsupported */ }
       }
-      later(() => setCaptureFlash(null), 650);
+      later(() => setCaptureFlash(null), Math.round(650 * speedFactorFor(speedRef.current)));
     }
     if (move.reachesFinish && soundRef.current) playHome();
 
     setAnimToken(null);
     setSelectedToken(null);
     commit(res.state);
+    setLastMoved({ color: move.color, tokenIndex });
 
     if (res.state.phase === 'finished' && res.state.winnerColor) {
       if (soundRef.current) playWin();
       if (!finishedReportedRef.current) {
         finishedReportedRef.current = true;
         const result = matchResult(res.state, Date.now() - sessionStartRef.current);
-        if (result) later(() => finishRef.current(result), 450);
+        if (result) later(() => finishRef.current(result), Math.round(450 * speedFactorFor(speedRef.current)));
       }
     } else if (move.captures.length > 0) {
       setMessageKey('msgCapture');
@@ -200,14 +217,14 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
         if (pausedRef.current || busyRef.current) return;
         const res = advanceTurn(stateRef.current);
         commit(res.state);
-      }, 850);
+      }, Math.round(850 * speedFactorFor(speedRef.current)));
       return () => window.clearTimeout(id);
     }
     if (current.kind !== 'ai') return;
     if (state.phase === 'roll') {
       const id = window.setTimeout(() => {
         if (!pausedRef.current) void rollRef.current(true);
-      }, 750);
+      }, Math.round(750 * speedFactorFor(speedRef.current)));
       return () => window.clearTimeout(id);
     }
     if (state.phase === 'move') {
@@ -215,7 +232,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
         if (pausedRef.current || busyRef.current) return;
         const choice = chooseAIMove(stateRef.current);
         if (choice) void moveRef.current(choice.tokenIndex);
-      }, 600);
+      }, Math.round(600 * speedFactorFor(speedRef.current)));
       return () => window.clearTimeout(id);
     }
   }, [state, busy, paused, commit]);
@@ -264,6 +281,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
     setAnimToken(null);
     setCaptureFlash(null);
     setSelectedToken(null);
+    setLastMoved(null);
     setMessageKey(null);
     setDisplayDice(null);
     setBusyBoth(false);
@@ -284,6 +302,7 @@ export function useLudoGame({ config, initialState, sound, haptics, reducedMotio
     selectedToken,
     animToken,
     captureFlash,
+    lastMoved,
     messageKey,
     movableIndices,
     isHumanTurn: current.kind === 'human',

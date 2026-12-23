@@ -317,6 +317,7 @@ export default function App() {
               sound={settings.sound}
               haptics={settings.haptics}
               reducedMotion={settings.reducedMotion}
+              speed={settings.gameSpeed}
               onSoundChange={(v) => setSettings((prev) => ({ ...prev, sound: v }))}
               onSaveGame={handleSaveGame}
               onFinish={handleFinishMatch}

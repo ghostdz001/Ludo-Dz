@@ -43,11 +43,13 @@ function writeJson(key: string, value: unknown): void {
 }
 
 const LANGS: Lang[] = ['ar', 'fr', 'en'];
+const GAME_SPEEDS: AppSettings['gameSpeed'][] = ['slow', 'normal', 'fast'];
 export function loadSettings(): AppSettings {
   const merged = readJson<AppSettings>(KEYS.settings, DEFAULT_SETTINGS);
   return {
     ...merged,
     lang: LANGS.includes(merged.lang) ? merged.lang : 'ar',
+    gameSpeed: GAME_SPEEDS.includes(merged.gameSpeed) ? merged.gameSpeed : 'normal',
   };
 }
 export function saveSettings(settings: AppSettings): void {

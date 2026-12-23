@@ -18,12 +18,16 @@ export type Lang = 'ar' | 'fr' | 'en';
 
 export type PlayerColor = 'green' | 'red' | 'blue' | 'yellow';
 
+export type GameSpeed = 'slow' | 'normal' | 'fast';
+
 export interface AppSettings {
   lang: Lang;
   sound: boolean;
   music: boolean;
   haptics: boolean;
   reducedMotion: boolean;
+  /** Phase 3.5B: token/dice animation pacing (multiplier in useLudoGame). */
+  gameSpeed: GameSpeed;
 }
 
 export interface PlayerProfile {
@@ -69,6 +73,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   music: true,
   haptics: true,
   reducedMotion: false,
+  gameSpeed: 'normal',
 };
 
 export const DEFAULT_PROFILE: PlayerProfile = {
