@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Translations } from '../i18n/translations';
+import { createLocalRoom, joinLocalRoom, ONLINE_TRANSPORT } from '../online/localTransport';
+import { normalizeRoomCode } from '../online/rooms';
+import { Icon } from '../components/Icon';
+import { Badge, GoldButton, Panel, ScreenHeader } from '../components/ui';
+import { cn } from '../lib/cn';
+
+/**
+ * Phase 3.7B — online entry hub (Private Room style):
+ * create a room (mode + player count) or join with a 6-char code/link.
+ * Today rooms run on the local transport (this device, synced across
+ * browser tabs); the Supabase transport plugs in behind the same
+ * interface once the project is provisioned (docs/PHASE-3.7-ARCHITECTURE.md).
+ */
+export function OnlineScreen({
+  t,
+  profileName,
+  characterId,
+  initialCode,
+  onRoomReady,
+  onBack,
+}: {
+  t: Translations;
+  profileName: string;
+  characterId: string;
+  /** Code parsed from a shared #/join/CODE link (auto-join attempted once). */
+  initialCode?: string | null;
+  onRoomReady: (code: string) => void;
+  onBack: () => void;
+}) {
+  const [targetPlayers, setTargetPlayers] = useState<2 | 3 | 4>(4);
+  const [codeInput, setCodeInput] = useState(initialCode ?? '');
+  const [joinError, setJoinError] = useState<'invalid' | 'full' | null>(null);
+  const autoJoinTried = useRef(false);
+
+  const attemptJoin = (raw: string) => {
+    const code = normalizeRoomCode(raw);
+    if (code.length < 6) {
+      setJoinError('invalid');
+      return;
+    }
+    const result = joinLocalRoom(code, { name: profileName, characterId });
+    if (result.ok) {
+      setJoinError(null);
+      onRoomReady(result.room.code);
+    } else {
+      setJoinError(result.error);
+    }
+  };
+
+  useEffect(() => {
+    if (initialCode && !autoJoinTried.current) {
+      autoJoinTried.current = true;
+      attemptJoin(initialCode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCode]);
+
+  const handleCreate = () => {
+    const room = createLocalRoom({
+      name: profileName,
+      characterId,
+      targetPlayers,
+    });
+    onRoomReady(room.code);
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8">
+      <ScreenHeader
+        title={t.onlineTitle}
+        subtitle={t.onlineSubtitle}
+        icon={<Icon name="globe" className="h-7 w-7" />}
+        onBack={onBack}
+        backLabel={t.back}
+      />
+
+      {ONLINE_TRANSPORT === 'local' ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-cream-200/70">
+          <Badge tone="gold">{t.onlineDemoBadge}</Badge>
+          <span>{t.onlineDemoNote}</span>
+        </p>
+      ) : null}
+
+      {/* -------- Create a private room -------- */}
+      <Panel className="animate-fade-up p-6 sm:p-7">
+        <div className="mb-1 flex flex-wrap items-center gap-2.5">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-b from-dz-400 to-dz-600 text-white shadow-dz-pop">
+            <Icon name="users" className="h-6 w-6" />
+          </span>
+          <div>
+            <h2 className="text-xl font-black text-cream-50">{t.onlineCreateTitle}</h2>
+            <p className="text-sm text-cream-200/70">{t.onlineCreateDesc}</p>
+          </div>
+        </div>
+
+        <div className="mt-5 space-y-4">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-cream-100/12 bg-night-950/40 px-4 py-3">
+            <span className="font-bold text-cream-100">{t.modeClassicLabel}</span>
+            <Badge tone="green">
+              <Icon name="check" className="h-3.5 w-3.5" />
+              {t.modeClassicValue}
+            </Badge>
+          </div>
+
+          <div>
+            <p className="mb-2 font-bold text-cream-100">{t.onlineTargetPlayers}</p>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.onlineTargetPlayers}>
+              {([2, 3, 4] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={targetPlayers === n}
+                  onClick={() => setTargetPlayers(n)}
+                  className={cn(
+                    'dz-ltr rounded-xl py-2.5 text-base font-black transition',
+                    targetPlayers === n
+                      ? 'bg-gradient-to-b from-gold-400 to-gold-600 text-night-900 shadow-dz-pop'
+                      : 'text-cream-200/75 hover:bg-cream-100/10 hover:text-cream-50',
+                  )}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <GoldButton className="w-full" onClick={handleCreate}>
+            <Icon name="plus" className="h-5 w-5" />
+            {t.onlineCreateButton}
+          </GoldButton>
+        </div>
+      </Panel>
+
+      {/* -------- Join with a code -------- */}
+      <Panel className="animate-fade-up p-6 sm:p-7">
+        <h2 className="text-xl font-black text-cream-50">{t.onlineJoinTitle}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-cream-200/70">{t.onlineJoinHint}</p>
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <label className="flex-1">
+            <span className="mb-1.5 block text-sm font-bold text-cream-200/80">{t.onlineCodeLabel}</span>
+            <input
+              value={codeInput}
+              onChange={(e) => {
+                setCodeInput(normalizeRoomCode(e.target.value));
+                setJoinError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') attemptJoin(codeInput);
+              }}
+              placeholder={t.onlineCodePlaceholder}
+              maxLength={6}
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              className="dz-ltr w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3.5 text-center text-xl font-black tracking-[0.3em] text-cream-50 placeholder:text-cream-200/30 focus:border-gold-400 focus:outline-none"
+            />
+          </label>
+          <GoldButton className="shrink-0 px-8" onClick={() => attemptJoin(codeInput)}>
+            <Icon name="play" className="h-5 w-5" filled />
+            {t.onlineJoinButton}
+          </GoldButton>
+        </div>
+
+        {joinError ? (
+          <p role="alert" className="dz-pop-in mt-3 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-200">
+            {joinError === 'full' ? t.onlineRoomFull : t.onlineInvalidCode}
+          </p>
+        ) : null}
+
+      </Panel>
+    </div>
+  );
+}

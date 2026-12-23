@@ -1,6 +1,8 @@
 /** Shared Phase 1 models. The Phase 2 game engine will build on these. */
 
-export type ScreenId = 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game' | 'ladder';
+export type ScreenId =
+  | 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game'
+  | 'ladder' | 'online' | 'room';
 
 /** Phase 2 selection state: the chosen character + permanently unlocked ids. */
 export interface SelectionState {

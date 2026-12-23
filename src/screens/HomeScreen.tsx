@@ -85,6 +85,10 @@ export function HomeScreen({
               <Icon name="book" className="h-5 w-5" />
               {t.heroCtaRules}
             </GhostButton>
+            <GhostButton onClick={() => onNavigate('online')}>
+              <Icon name="globe" className="h-5 w-5" />
+              {t.onlineTitle}
+            </GhostButton>
             {hasSavedMatch && onContinueMatch ? (
               <GhostButton onClick={onContinueMatch}>
                 <Icon name="play" className="h-5 w-5" filled />

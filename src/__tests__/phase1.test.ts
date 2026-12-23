@@ -26,15 +26,16 @@ describe('i18n (Phase 1)', () => {
 });
 
 describe('game modes honesty (Phase 1)', () => {
-  it('local and CPU setup are available (Phase 3); online stays disabled coming-soon', () => {
+  it('local and CPU setup are available (Phase 3); online hub available since 3.7B', () => {
     const modes = getModes(ar as never);
     const byId = Object.fromEntries(modes.map((m) => [m.id, m]));
     expect(byId.local.available).toBe(true);
     expect(byId.local.target).toBe('setup');
     expect(byId.cpu.available).toBe(true);
     expect(byId.cpu.target).toBe('setup');
-    expect(byId.online.available).toBe(false);
-    expect(byId.online.target).toBeUndefined();
+    // Phase 3.7B: the online card opens the rooms hub (local transport today).
+    expect(byId.online.available).toBe(true);
+    expect(byId.online.target).toBe('online');
   });
 });
 

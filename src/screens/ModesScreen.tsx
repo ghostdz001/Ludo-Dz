@@ -60,7 +60,7 @@ export function ModesScreen({
               {mode.available && mode.target ? (
                 <GoldButton onClick={() => onNavigate(mode.target!)} className="shrink-0">
                   <Icon name="users" className="h-5 w-5" />
-                  {mode.id === 'ladder' ? t.ladderOpen : t.openSetup}
+                  {mode.id === 'ladder' ? t.ladderOpen : mode.id === 'online' ? t.onlineOpen : t.openSetup}
                 </GoldButton>
               ) : (
                 <span

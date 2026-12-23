@@ -52,8 +52,9 @@ export function getModes(t: Translations): GameMode[] {
       icon: 'globe',
       title: t.modeOnlineTitle,
       desc: t.modeOnlineDesc,
-      available: false,
-      badge: t.comingSoon,
+      available: true,
+      badge: t.modeOnlineBadge,
+      target: 'online',
     },
   ];
 }

@@ -47,6 +47,9 @@ import {
   type LadderStageDef,
 } from './lib/ladder';
 import { LadderScreen } from './screens/LadderScreen';
+import { OnlineScreen } from './screens/OnlineScreen';
+import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
+import type { RoomStartSeat } from './online/rooms';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
@@ -63,9 +66,16 @@ import {
   type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room'];
+
+/** Phase 3.7B: shared invite links arrive as #/join/CODE. */
+function parseJoinCode(hash: string): string | null {
+  const match = hash.match(/^#\/?join\/([A-Za-z0-9]{1,6})$/);
+  return match ? match[1].toUpperCase() : null;
+}
 
 function screenFromHash(): ScreenId {
+  if (parseJoinCode(window.location.hash)) return 'online';
   const raw = window.location.hash.replace(/^#\/?/, '') as ScreenId;
   return SCREENS.includes(raw) ? raw : 'home';
 }
@@ -91,6 +101,9 @@ export default function App() {
   const [ladder, setLadder] = useState(() => loadLadder());
   const ladderRef = useRef(ladder);
   const ladderStageRef = useRef<number | null>(null);
+  /* Phase 3.7B: current room code + code parsed from a shared join link. */
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [pendingJoinCode] = useState<string | null>(() => parseJoinCode(window.location.hash));
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
   const [resumeState, setResumeState] = useState<GameState | null>(null);
@@ -155,6 +168,27 @@ export default function App() {
     const id = window.setTimeout(() => setToastIds([]), 6500);
     return () => window.clearTimeout(id);
   }, [toastIds]);
+
+  /* Consume a shared #/join/CODE link once, then normalize the hash. */
+  useEffect(() => {
+    if (pendingJoinCode) {
+      window.history.replaceState(null, '', '#/online');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const enterRoom = useCallback(
+    (code: string) => {
+      setRoomCode(code);
+      navigate('room');
+    },
+    [navigate],
+  );
+
+  const exitRoom = useCallback(() => {
+    setRoomCode(null);
+    navigate('online');
+  }, [navigate]);
 
   useEffect(() => {
     saveSelection(selection);
@@ -258,6 +292,23 @@ export default function App() {
       launchMatch(buildSquad(def.aiDifficulties, 0), null);
     },
     [buildSquad, launchMatch],
+  );
+
+  const startMatchFromRoom = useCallback(
+    (plan: RoomStartSeat[]) => {
+      launchMatch(
+        plan.map((seat, i) => ({
+          id: `online-${i}`,
+          color: seat.color,
+          name: seat.name,
+          kind: seat.kind,
+          characterId: seat.characterId,
+          aiDifficulty: 'medium' as const,
+        })),
+        null,
+      );
+    },
+    [launchMatch],
   );
 
   const resetLadder = useCallback(() => {
@@ -389,6 +440,36 @@ export default function App() {
             onBack={() => navigate('modes')}
           />
         )}
+        {screen === 'online' && (
+          <OnlineScreen
+            t={t}
+            profileName={profile.name}
+            characterId={selectedCharacter.id}
+            initialCode={pendingJoinCode}
+            onRoomReady={enterRoom}
+            onBack={() => navigate('home')}
+          />
+        )}
+        {screen === 'room' &&
+          (roomCode ? (
+            <RoomLobbyScreen
+              t={t}
+              lang={lang}
+              code={roomCode}
+              reducedMotion={settings.reducedMotion}
+              onStartMatch={startMatchFromRoom}
+              onExitRoom={exitRoom}
+            />
+          ) : (
+            <OnlineScreen
+              t={t}
+              profileName={profile.name}
+              characterId={selectedCharacter.id}
+              initialCode={pendingJoinCode}
+              onRoomReady={enterRoom}
+              onBack={() => navigate('home')}
+            />
+          ))}
         {screen === 'characters' && (
           <CharactersScreen
             t={t}

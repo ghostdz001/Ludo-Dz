@@ -1,0 +1,438 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Translations } from '../i18n/translations';
+import type { Lang } from '../lib/types';
+import type { PlayerColor } from '../lib/types';
+import { CHARACTERS, getCharacterById } from '../data/characters';
+import {
+  canStartRoom,
+  isRoomHost,
+  isSeatConnected,
+  roomHostSeat,
+  roomStartPlan,
+  type OnlineSeat,
+  type RoomStartSeat,
+} from '../online/rooms';
+import { ONLINE_TRANSPORT } from '../online/localTransport';
+import { useOnlineRoom } from '../online/useOnlineRoom';
+import { CharacterArt } from '../components/CharacterArt';
+import { Icon } from '../components/Icon';
+import { Badge, GhostButton, GoldButton, Panel, ScreenHeader } from '../components/ui';
+import { cn } from '../lib/cn';
+
+/**
+ * Phase 3.7B — private-room lobby (Private Room screens):
+ * gradient banner + room code, host medallion, seat grid with
+ * ready/connection states, share/invite modal, bot fill, host start
+ * with a VS splash, then launch into the existing match flow.
+ * Room state syncs live via the local transport today (tabs of this
+ * device); the Supabase transport replaces it without UI changes.
+ */
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function inviteLink(code: string): string {
+  return `${window.location.origin}${window.location.pathname}#/join/${code}`;
+}
+
+function SeatAvatar({
+  seat,
+  sizeClass,
+  ringClass,
+}: {
+  seat: OnlineSeat;
+  sizeClass: string;
+  ringClass: string;
+}) {
+  return (
+    <div className={cn('relative shrink-0 overflow-hidden rounded-full shadow-dz-pop', sizeClass, ringClass)}>
+      <CharacterArt character={getCharacterById(seat.characterId)} />
+    </div>
+  );
+}
+
+function InviteModal({ t, code, onClose }: { t: Translations; code: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const link = inviteLink(code);
+
+  const flashCopied = () => {
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyLink = async () => {
+    if (await copyText(link)) flashCopied();
+  };
+
+  const handleShare = async () => {
+    const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
+    if (nav.share) {
+      try {
+        await nav.share({ title: 'LUDO DZ', text: `${t.onlineShareCode}: ${code}`, url: link });
+        return;
+      } catch {
+        /* user cancelled or share failed — fall through to copy */
+      }
+    }
+    await handleCopyLink();
+  };
+
+  return (
+    <div className="dz-safe-bottom fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t.onlineInviteTitle}>
+      <button type="button" aria-label={t.onlineClose} onClick={onClose} className="absolute inset-0 bg-night-950/80 backdrop-blur-sm" />
+      <Panel className="dz-pop-in relative w-full max-w-md p-6">
+        <button
+          type="button"
+          aria-label={t.onlineClose}
+          onClick={onClose}
+          className="absolute end-3 top-3 rounded-full p-2 text-cream-200/70 transition hover:bg-cream-100/10 hover:text-cream-50"
+        >
+          <Icon name="x" className="h-5 w-5" />
+        </button>
+        <h2 className="text-center text-lg font-black tracking-wide text-gold-400">{t.onlineInviteTitle}</h2>
+        <p className="mt-3 text-center text-[15px] leading-relaxed text-cream-100/90">{t.onlineInviteBody}</p>
+
+        <p className="mt-5 text-center text-sm font-black text-gold-400">{t.onlineRoomCode}</p>
+        <div className="dz-ltr mx-auto mt-1.5 w-fit rounded-2xl border border-gold-400/40 bg-night-950/70 px-8 py-3 text-2xl font-black tracking-[0.35em] text-gold-300">
+          {code}
+        </div>
+
+        <GoldButton className="mt-5 w-full" onClick={() => void handleCopyLink()}>
+          {copied ? <Icon name="check" className="h-5 w-5" /> : <Icon name="copy" className="h-5 w-5" />}
+          {copied ? t.onlineCopied : t.onlineCopyLink}
+        </GoldButton>
+        <GhostButton className="mt-2.5 w-full" onClick={() => void handleShare()}>
+          <Icon name="share" className="h-5 w-5" />
+          {t.onlineShareLink}
+        </GhostButton>
+      </Panel>
+    </div>
+  );
+}
+
+function VsSplash({
+  t,
+  plan,
+  reducedMotion,
+  onDone,
+}: {
+  t: Translations;
+  plan: RoomStartSeat[];
+  reducedMotion: boolean;
+  onDone: () => void;
+}) {
+  useEffect(() => {
+    const id = window.setTimeout(onDone, reducedMotion ? 450 : 1700);
+    return () => window.clearTimeout(id);
+  }, [onDone, reducedMotion]);
+
+  const corners = ['top-0 start-0', 'top-0 end-0', 'bottom-0 start-0', 'bottom-0 end-0'];
+  const colorRing: Record<PlayerColor, string> = {
+    green: 'ring-emerald-400',
+    red: 'ring-rose-400',
+    blue: 'ring-sky-400',
+    yellow: 'ring-amber-300',
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night-950/95 p-6" role="status" aria-label={t.onlinePrivateRoom}>
+      <p className="mb-6 rounded-full border border-gold-400/40 bg-night-900 px-5 py-1.5 text-sm font-black tracking-wide text-gold-400">
+        {t.onlinePrivateRoom}
+      </p>
+      <div className="relative h-[380px] w-full max-w-sm">
+        {plan.map((seat, i) => (
+          <div key={`${seat.color}-${i}`} className={cn('absolute flex flex-col items-center gap-1.5', corners[i] ?? 'top-0 start-0')}>
+            <div className={cn('h-20 w-20 overflow-hidden rounded-full shadow-dz-pop ring-4', colorRing[seat.color])}>
+              <CharacterArt character={getCharacterById(seat.characterId)} />
+            </div>
+            <span className="max-w-24 truncate text-sm font-black text-cream-50">{seat.name}</span>
+          </div>
+        ))}
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="dz-pop-in bg-gradient-to-br from-amber-200 via-orange-400 to-rose-500 bg-clip-text text-8xl font-black italic tracking-tighter text-transparent drop-shadow">
+            VS
+          </span>
+        </div>
+      </div>
+      <p className="mt-6 text-sm font-bold text-cream-200/70">{t.onlineVsHint}</p>
+    </div>
+  );
+}
+
+export function RoomLobbyScreen({
+  t,
+  lang,
+  code,
+  reducedMotion = false,
+  onStartMatch,
+  onExitRoom,
+}: {
+  t: Translations;
+  lang: Lang;
+  code: string;
+  reducedMotion?: boolean;
+  onStartMatch: (plan: RoomStartSeat[]) => void;
+  onExitRoom: () => void;
+}) {
+  const { room, userId, setReady, leave, fillBots, markPlaying } = useOnlineRoom(code);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showVs, setShowVs] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 2_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const plan = useMemo(() => (room ? roomStartPlan(room) : []), [room]);
+
+  const doLeave = () => {
+    leave();
+    onExitRoom();
+  };
+
+  const requestLeave = () => {
+    if (confirmLeave) doLeave();
+    else setConfirmLeave(true);
+  };
+
+  const handleFillBots = () => {
+    if (!room) return;
+    const seatedChars = new Set(room.seats.map((s) => s.characterId));
+    const needed = room.targetPlayers - room.seats.length;
+    const bots = CHARACTERS.filter((c) => !seatedChars.has(c.id))
+      .slice(0, needed)
+      .map((c) => ({ name: c.name[lang], characterId: c.id }));
+    fillBots(bots);
+  };
+
+  const handleStart = () => {
+    if (!room || !canStartRoom(room)) return;
+    markPlaying();
+    setShowVs(true);
+  };
+
+  if (!room) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <ScreenHeader
+          title={t.onlinePrivateRoom}
+          subtitle={t.onlineSubtitle}
+          icon={<Icon name="globe" className="h-7 w-7" />}
+          onBack={onExitRoom}
+          backLabel={t.back}
+        />
+        <Panel className="p-6 text-center">
+          <p className="leading-relaxed text-cream-200/80">{t.onlineRoomMissing}</p>
+          <GoldButton className="mt-4" onClick={onExitRoom}>
+            <Icon name="chev" className="h-5 w-5" />
+            {t.back}
+          </GoldButton>
+        </Panel>
+      </div>
+    );
+  }
+
+  const hostSeat = roomHostSeat(room, now);
+  const amHost = isRoomHost(room, userId, now);
+  const ownSeat = room.seats.find((s) => s.userId === userId);
+  const readyToStart = canStartRoom(room);
+  const playing = room.status === 'playing';
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <ScreenHeader
+        title={t.onlinePrivateRoom}
+        subtitle={t.onlineSubtitle}
+        icon={<Icon name="globe" className="h-7 w-7" />}
+        onBack={requestLeave}
+        backLabel={t.back}
+      />
+
+      {/* Banner + code (Private Room style) */}
+      <div className="animate-fade-up rounded-3xl bg-gradient-to-l from-emerald-800 via-emerald-600 to-amber-500 p-5 text-center shadow-dz-pop">
+        <h2 className="text-3xl font-black text-white drop-shadow-sm">{t.onlinePrivateRoom}</h2>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <span className="text-sm font-bold text-white/85">{t.onlineRoomCode}:</span>
+          <span className="dz-ltr rounded-xl bg-night-950/45 px-4 py-1 text-xl font-black tracking-[0.3em] text-amber-200">
+            {room.code}
+          </span>
+          <button
+            type="button"
+            aria-label={t.onlineCopyCode}
+            onClick={() => void copyText(room.code)}
+            className="rounded-full bg-night-950/45 p-2 text-amber-200 transition hover:bg-night-950/65"
+          >
+            <Icon name="copy" className="h-4 w-4" />
+          </button>
+        </div>
+        {ONLINE_TRANSPORT === 'local' ? (
+          <p className="mt-2.5 inline-flex">
+            <Badge tone="gold">{t.onlineDemoBadge}</Badge>
+          </p>
+        ) : null}
+      </div>
+
+      {/* Host medallion */}
+      {hostSeat ? (
+        <div className="animate-fade-up flex flex-col items-center" style={{ animationDelay: '80ms' }}>
+          <SeatAvatar seat={hostSeat} sizeClass="h-28 w-28" ringClass="ring-4 ring-gold-400" />
+          <p className="mt-2.5 max-w-full truncate px-2 text-lg font-black text-cream-50">{hostSeat.name}</p>
+          <Badge tone="gold">{t.onlineHostBadge}</Badge>
+        </div>
+      ) : null}
+
+      {/* Seats */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: room.targetPlayers }, (_, i) => {
+          const seat = room.seats[i];
+          if (!seat) {
+            return (
+              <div key={`empty-${i}`} className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-cream-100/20 bg-night-900/50 px-2 py-4">
+                <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-cream-100/25 text-cream-200/50">
+                  <Icon name="plus" className="h-7 w-7" />
+                </span>
+                <span className="text-xs font-bold text-cream-200/55">{t.onlineWaitingSeat}</span>
+              </div>
+            );
+          }
+          const connected = isSeatConnected(seat, now);
+          const mine = seat.userId === userId;
+          return (
+            <div
+              key={seat.userId}
+              className={cn(
+                'relative flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-4',
+                seat.ready ? 'border-gold-400/45 bg-gold-400/10' : 'border-cream-100/12 bg-night-900/70',
+              )}
+            >
+              <SeatAvatar seat={seat} sizeClass="h-16 w-16" ringClass={seat.ready ? 'ring-[3px] ring-gold-400' : 'ring-2 ring-cream-100/25'} />
+              <span
+                aria-hidden="true"
+                className={cn('absolute end-2.5 top-2.5 h-2.5 w-2.5 rounded-full', connected ? 'bg-emerald-400' : 'bg-rose-400')}
+              />
+              <span className="max-w-full truncate text-sm font-black text-cream-50">
+                {seat.name}
+                {mine ? <span className="text-gold-400"> · {t.onlineYou}</span> : null}
+              </span>
+              {seat.isBot ? (
+                <Badge tone="muted">
+                  <Icon name="cpu" className="h-3 w-3" />
+                  {t.onlineBot}
+                </Badge>
+              ) : seat.ready ? (
+                <Badge tone="gold">
+                  <Icon name="check" className="h-3 w-3" />
+                  {t.onlineReady}
+                </Badge>
+              ) : (
+                <Badge tone="muted">{t.onlineWaitingSeat}</Badge>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {playing && !showVs ? (
+        <Panel className="border-gold-400/40 p-5 text-center">
+          <p className="font-bold leading-relaxed text-cream-100/90">{t.onlineMatchStarted}</p>
+          <GhostButton className="mt-3" onClick={onExitRoom}>
+            <Icon name="home" className="h-4 w-4" />
+            {t.onlineBackHome}
+          </GhostButton>
+        </Panel>
+      ) : null}
+
+      {confirmLeave ? (
+        <Panel className="dz-pop-in border-rose-400/40 p-4">
+          <p className="text-center font-bold text-rose-100">{t.onlineLeaveConfirm}</p>
+          <div className="mt-3 flex justify-center gap-2">
+            <GoldButton className="px-4 py-2 text-sm" onClick={doLeave}>
+              <Icon name="x" className="h-4 w-4" />
+              {t.onlineLeaveRoom}
+            </GoldButton>
+            <GhostButton className="px-4 py-2 text-sm" onClick={() => setConfirmLeave(false)}>
+              {t.onlineCancel}
+            </GhostButton>
+          </div>
+        </Panel>
+      ) : null}
+
+      {/* Controls */}
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <GhostButton onClick={() => setShowInvite(true)}>
+          <Icon name="share" className="h-5 w-5" />
+          {t.onlineShareCode}
+        </GhostButton>
+
+        {ownSeat && !ownSeat.isBot ? (
+          ownSeat.ready ? (
+            <GhostButton onClick={() => setReady(false)}>
+              <Icon name="check" className="h-5 w-5 text-gold-400" />
+              {t.onlineReadyState}
+            </GhostButton>
+          ) : (
+            <GoldButton onClick={() => setReady(true)}>
+              <Icon name="check" className="h-5 w-5" />
+              {t.onlineReadyToggle}
+            </GoldButton>
+          )
+        ) : null}
+
+        {amHost ? (
+          <>
+            <GhostButton onClick={handleFillBots} disabled={room.seats.length >= room.targetPlayers}>
+              <Icon name="cpu" className="h-5 w-5" />
+              {t.onlineFillBots}
+            </GhostButton>
+            <GoldButton onClick={handleStart} disabled={!readyToStart || playing}>
+              <Icon name="play" className="h-5 w-5" filled />
+              {t.onlineStartMatch}
+            </GoldButton>
+          </>
+        ) : null}
+
+        <GhostButton onClick={requestLeave} className="text-rose-200">
+          <Icon name="x" className="h-5 w-5" />
+          {t.onlineLeaveRoom}
+        </GhostButton>
+      </div>
+
+      {!amHost && readyToStart && !playing ? (
+        <p className="text-center text-sm font-bold text-cream-200/60">{t.onlineWaitingHost}</p>
+      ) : null}
+
+      {showInvite ? <InviteModal t={t} code={room.code} onClose={() => setShowInvite(false)} /> : null}
+      {showVs ? (
+        <VsSplash
+          t={t}
+          plan={plan}
+          reducedMotion={reducedMotion}
+          onDone={() => {
+            setShowVs(false);
+            onStartMatch(plan);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
