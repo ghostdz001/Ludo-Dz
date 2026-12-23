@@ -55,9 +55,25 @@ export interface MatchStats {
   matches: number;
   wins: number;
   points: number;
+  /** Phase 3.6: lifetime captures by the first human seat. */
+  captures: number;
+  /** Current consecutive wins by the first human seat. */
+  currentStreak: number;
+  /** Best consecutive-win streak ever. */
+  bestStreak: number;
+  /** Fastest human win duration (ms); 0 = no win recorded yet. */
+  fastestWinMs: number;
 }
 
-export const DEFAULT_STATS: MatchStats = { matches: 0, wins: 0, points: 0 };
+export const DEFAULT_STATS: MatchStats = {
+  matches: 0,
+  wins: 0,
+  points: 0,
+  captures: 0,
+  currentStreak: 0,
+  bestStreak: 0,
+  fastestWinMs: 0,
+};
 
 export interface LocalMatchConfig {
   playerCount: 2 | 3 | 4;

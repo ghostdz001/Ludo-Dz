@@ -12,7 +12,7 @@ import {
   type PlayerProfile,
   type SelectionState,
 } from './types';
-import type { GameState } from '../game/types';
+import type { GameState, MatchResult } from '../game/types';
 import { isValidCharacterId } from '../data/characters';
 
 const KEYS = {
@@ -22,6 +22,7 @@ const KEYS = {
   selection: 'ludo-dz:selection:v1',
   stats: 'ludo-dz:stats:v1',
   savedGame: 'ludo-dz:saved-game:v1',
+  achievements: 'ludo-dz:achievements:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -121,11 +122,64 @@ export function saveSelection(selection: SelectionState): void {
 export function loadStats(): MatchStats {
   const merged = readJson<MatchStats>(KEYS.stats, DEFAULT_STATS);
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
-  return { matches: num(merged.matches), wins: num(merged.wins), points: num(merged.points) };
+  return {
+    matches: num(merged.matches),
+    wins: num(merged.wins),
+    points: num(merged.points),
+    captures: num(merged.captures),
+    currentStreak: num(merged.currentStreak),
+    bestStreak: num(merged.bestStreak),
+    fastestWinMs: num(merged.fastestWinMs),
+  };
 }
 
 export function saveStats(stats: MatchStats): void {
   writeJson(KEYS.stats, stats);
+}
+
+/**
+ * Phase 3.6: pure accumulation of one finished match into lifetime stats.
+ * Only the first human seat counts toward captures/wins/streak (same
+ * convention as the existing points field). Pure — the engine is never
+ * consulted again after the match result exists.
+ */
+export function nextStatsAfterMatch(prev: MatchStats, result: MatchResult): MatchStats {
+  const firstHuman = result.players.find((pl) => pl.kind === 'human');
+  const humanWon = firstHuman !== undefined && result.winnerColor === firstHuman.color;
+  const currentStreak = humanWon ? prev.currentStreak + 1 : 0;
+  const fastestWinMs = humanWon
+    ? prev.fastestWinMs === 0
+      ? Math.max(0, Math.floor(result.durationMs))
+      : Math.min(prev.fastestWinMs, Math.max(0, Math.floor(result.durationMs)))
+    : prev.fastestWinMs;
+  return {
+    matches: prev.matches + 1,
+    wins: prev.wins + (humanWon ? 1 : 0),
+    points: prev.points + result.pointsForFirstHuman,
+    captures: prev.captures + (firstHuman ? Math.max(0, firstHuman.captures) : 0),
+    currentStreak,
+    bestStreak: Math.max(prev.bestStreak, currentStreak),
+    fastestWinMs,
+  };
+}
+
+/** Phase 3.6: persisted unlocked achievement ids (validated strings only). */
+export function loadAchievements(): string[] {
+  // Direct parse (not readJson): readJson object-spreads its fallback,
+  // which would mangle a stored array.
+  try {
+    const raw = window.localStorage.getItem(KEYS.achievements);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((v): v is string => typeof v === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function saveAchievements(ids: string[]): void {
+  writeJson(KEYS.achievements, ids);
 }
 
 /**

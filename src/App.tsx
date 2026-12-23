@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
+import { Icon } from './components/Icon';
 import { HomeScreen } from './screens/HomeScreen';
 import { ModesScreen } from './screens/ModesScreen';
 import { LocalSetupScreen } from './screens/LocalSetupScreen';
@@ -18,12 +19,15 @@ import {
 import { buildTheme, themeCssVars } from './lib/theme';
 import {
   clearAllLocalData,
+  loadAchievements,
   loadLocalConfig,
   loadProfile,
   loadSavedGame,
   loadSelection,
   loadSettings,
   loadStats,
+  nextStatsAfterMatch,
+  saveAchievements,
   saveLocalConfig,
   saveProfile,
   saveSavedGame,
@@ -31,6 +35,7 @@ import {
   saveSettings,
   saveStats,
 } from './lib/storage';
+import { evaluateAchievements, getAchievement } from './lib/achievements';
 import { playClick } from './lib/sound';
 import {
   DEFAULT_PROFILE,
@@ -66,6 +71,11 @@ export default function App() {
   const [localConfig, setLocalConfig] = useState<LocalMatchConfig>(() => loadLocalConfig());
   const [selection, setSelection] = useState<SelectionState>(() => loadSelection());
   const [stats, setStats] = useState<MatchStats>(() => loadStats());
+  const statsRef = useRef(stats);
+  /* Phase 3.6: unlocked achievement ids + transient unlock toast. */
+  const [achievements, setAchievements] = useState<string[]>(() => loadAchievements());
+  const achievementsRef = useRef(achievements);
+  const [toastIds, setToastIds] = useState<string[]>([]);
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
   const [resumeState, setResumeState] = useState<GameState | null>(null);
@@ -119,6 +129,16 @@ export default function App() {
   useEffect(() => {
     saveProfile(profile);
   }, [profile]);
+
+  useEffect(() => { statsRef.current = stats; }, [stats]);
+  useEffect(() => { achievementsRef.current = achievements; }, [achievements]);
+
+  /* Achievement toast auto-dismiss */
+  useEffect(() => {
+    if (toastIds.length === 0) return;
+    const id = window.setTimeout(() => setToastIds([]), 6500);
+    return () => window.clearTimeout(id);
+  }, [toastIds]);
 
   useEffect(() => {
     saveSelection(selection);
@@ -193,17 +213,19 @@ export default function App() {
   }, []);
 
   const handleFinishMatch = useCallback((result: MatchResult) => {
-    const firstHuman = result.players.find((pl) => pl.kind === 'human');
-    const humanWon = firstHuman !== undefined && result.winnerColor === firstHuman.color;
-    setStats((prev) => {
-      const updated: MatchStats = {
-        matches: prev.matches + 1,
-        wins: prev.wins + (humanWon ? 1 : 0),
-        points: prev.points + result.pointsForFirstHuman,
-      };
-      saveStats(updated);
-      return updated;
-    });
+    const updated = nextStatsAfterMatch(statsRef.current, result);
+    statsRef.current = updated;
+    setStats(updated);
+    saveStats(updated);
+    /* Phase 3.6: evaluate achievements against the updated lifetime stats. */
+    const fresh = evaluateAchievements(updated, achievementsRef.current);
+    if (fresh.length > 0) {
+      const nextUnlocked = [...achievementsRef.current, ...fresh];
+      achievementsRef.current = nextUnlocked;
+      setAchievements(nextUnlocked);
+      saveAchievements(nextUnlocked);
+      setToastIds(fresh);
+    }
     saveSavedGame(null);
     setSavedGame(null);
   }, []);
@@ -227,6 +249,10 @@ export default function App() {
     setSelection({ ...DEFAULT_SELECTION, unlockedIds: [] });
     setPreviewId(null);
     setStats({ ...DEFAULT_STATS });
+    statsRef.current = { ...DEFAULT_STATS };
+    setAchievements([]);
+    achievementsRef.current = [];
+    setToastIds([]);
     setSavedGame(null);
     setResumeState(null);
     setMatchConfig(null);
@@ -301,6 +327,7 @@ export default function App() {
             lang={lang}
             character={selectedCharacter}
             stats={stats}
+            achievements={achievements}
             profile={profile}
             onSave={setProfile}
             onNavigate={navigate}
@@ -327,6 +354,34 @@ export default function App() {
             <ModesScreen t={t} onNavigate={navigate} />
           ))}
       </Layout>
+      {toastIds.length > 0 ? (
+        <div className="dz-safe-bottom fixed inset-x-0 bottom-0 z-[60] flex justify-center p-4" role="status">
+          <div className="dz-pop-in flex max-w-full items-center gap-3 rounded-2xl border border-gold-400/50 bg-night-900/95 px-5 py-4 shadow-dz-pop backdrop-blur">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-night-900">
+              <Icon name="trophy" className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-black text-cream-50">{t.achievementUnlocked}</p>
+              <p className="truncate text-sm font-bold text-gold-400">
+                {toastIds
+                  .map((id) => {
+                    const def = getAchievement(id);
+                    return def ? t[def.titleKey] : id;
+                  })
+                  .join(' · ')}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={t.back}
+              onClick={() => setToastIds([])}
+              className="ms-1 shrink-0 rounded-full p-1.5 text-cream-200/70 transition hover:bg-cream-100/10 hover:text-cream-50"
+            >
+              <Icon name="chev" className="h-4 w-4 -rotate-90" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
