@@ -352,11 +352,16 @@ export default function App() {
     [navigate],
   );
 
-  /* Phase 3.7C: leave a remote match back to its room lobby (seat kept). */
+  /* Phase 3.7C+: leave a remote match — actually LEAVE the room and go
+   * home. (Returning to the lobby looped straight back into the match:
+   * the lobby auto-enters any playing match on mount.) */
   const exitRemoteMatch = useCallback(() => {
+    const code = remoteMatch?.roomCode || roomCode;
+    if (code) (transport ?? localRoomTransport).leave(code);
     setRemoteMatch(null);
-    navigate(roomCode ? 'room' : 'online');
-  }, [navigate, roomCode]);
+    setRoomCode(null);
+    navigate('home');
+  }, [navigate, remoteMatch, roomCode, transport]);
 
   const resetLadder = useCallback(() => {
     const prog = { cleared: 0 };

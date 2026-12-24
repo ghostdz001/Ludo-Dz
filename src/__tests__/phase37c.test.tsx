@@ -234,6 +234,37 @@ describe('Phase 3.7C — useRemoteMatch', () => {
   });
 });
 
+describe('Phase 3.7C — RemoteGameScreen pause exit', () => {
+  it('pause menu back-home invokes onExit exactly once', async () => {
+    const onExit = vi.fn();
+    const fake = makeFakeTransport(makePayload());
+    render(
+      <RemoteGameScreen
+        t={ar}
+        lang="ar"
+        transport={fake.transport}
+        matchId="match-37c"
+        roomCode="ABC123"
+        myUserId={USER}
+        isHost
+        reducedMotion
+        onFinish={() => undefined}
+        onExit={onExit}
+      />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-player-chip="green"]')).not.toBeNull(),
+    );
+    act(() => {
+      screen.getByText(ar.pauseGame).click();
+    });
+    act(() => {
+      screen.getByText(ar.backHome).click();
+    });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Phase 3.7C — RemoteGameScreen', () => {
   it('shows the connecting state before the first snapshot', async () => {
     const fake = makeFakeTransport(makePayload());
