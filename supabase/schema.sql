@@ -15,7 +15,7 @@ create table if not exists public.ludo_state (
   updated_at timestamptz not null default now()
 );
 
-alter table public.ludo_state enable row security;
+alter table public.ludo_state enable row level security;
 -- Intentionally NO policies: service_role bypasses RLS; anon/authenticated
 -- roles have zero access. Never add a permissive policy for this table.
 
