@@ -26,9 +26,6 @@
  */
 import { createServer } from 'node:http';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import {
   createGame,
@@ -55,6 +52,7 @@ import {
   type OnlineRoom,
   type OnlineSeat,
 } from '../src/online/rooms.ts';
+import { loadState, saveState, storeBackend, type PersistedData } from './store.ts';
 import type {
   ApplyResult,
   GameEvent,
@@ -191,12 +189,10 @@ function safeOn(socket: Socket, event: string, handler: (...args: never[]) => vo
 }
 
 /* ------------------------------------------------------------------ */
-/* Persistence (JSON file; no external services required)              */
+/* Persistence (Phase 3.7F: Supabase Postgres when configured,        */
+/* JSON file otherwise — see server/store.ts + docs/SUPABASE-SETUP.md) */
 /* ------------------------------------------------------------------ */
 
-const DATA_FILE = process.env.LUDO_DATA_FILE
-  ? path.resolve(process.env.LUDO_DATA_FILE)
-  : path.join(path.dirname(fileURLToPath(import.meta.url)), 'data.json');
 const GRACE_MS = Math.max(0, Number(process.env.LUDO_GRACE_MS ?? 120_000));
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -209,65 +205,43 @@ function persistSoon(): void {
   }, 200);
 }
 
-function persistNow(): void {
-  try {
-    const data = {
-      matchCounter,
-      rooms: [...rooms.values()],
-      matches: [...matches.values()].map((m) => ({
-        ...m,
-        processed: [...m.processed].slice(-1000),
-        aiTimer: null,
-      })),
-      tokens: Object.fromEntries(userTokens),
-    };
-    const tmp = `${DATA_FILE}.tmp`;
-    const fd = openSync(tmp, 'w');
-    try {
-      writeFileSync(fd, JSON.stringify(data));
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    // Keep the previous good file as .bak so a torn write can never
-    // destroy the last consistent state.
-    try {
-      if (existsSync(DATA_FILE)) renameSync(DATA_FILE, `${DATA_FILE}.bak`);
-    } catch {
-      /* rotation is best-effort */
-    }
-    renameSync(tmp, DATA_FILE);
-  } catch {
-    /* storage is best-effort; gameplay continues in memory */
-  }
+function snapshotState(): PersistedData {
+  return {
+    matchCounter,
+    rooms: [...rooms.values()],
+    matches: [...matches.values()].map((m) => ({
+      ...m,
+      processed: [...m.processed].slice(-1000),
+      aiTimer: null,
+    })),
+    tokens: Object.fromEntries(userTokens),
+  };
 }
 
-function loadPersisted(): void {
-  const parseFile = (file: string): unknown | null => {
-    try {
-      return JSON.parse(readFileSync(file, 'utf-8'));
-    } catch {
-      return null;
-    }
-  };
+function persistNow(): void {
+  // Fire-and-forget with in-flight coalescing inside the store;
+  // gameplay continues in memory even if storage hiccups.
+  void saveState(snapshotState()).catch((err) => {
+    // eslint-disable-next-line no-console
+    console.warn('[ludo-dz server] persist failed:', err);
+  });
+}
+
+async function loadPersisted(): Promise<void> {
   try {
-    const parsed = parseFile(DATA_FILE) ?? parseFile(`${DATA_FILE}.bak`);
-    if (!parsed || typeof parsed !== 'object') return;
-    const data = parsed as {
-      matchCounter?: number;
-      rooms?: ServerRoom[];
-      matches?: Array<Omit<ServerMatch, 'processed' | 'aiTimer'> & { processed?: string[] }>;
-      tokens?: Record<string, string>;
-    };
+    const data = await loadState();
+    if (!data) return;
     for (const [userId, hash] of Object.entries(data.tokens ?? {})) {
       if (typeof hash === 'string') userTokens.set(userId, hash);
     }
     matchCounter = Number(data.matchCounter ?? 0);
-    for (const room of data.rooms ?? []) {
+    for (const room of data.rooms as ServerRoom[]) {
       room.seats = room.seats.map((seat) => ({ ...seat, connected: seat.isBot ? true : false }));
       rooms.set(room.code, room);
     }
-    for (const saved of data.matches ?? []) {
+    for (const saved of data.matches as Array<
+      Omit<ServerMatch, 'processed' | 'aiTimer'> & { processed?: string[] }
+    >) {
       const match: ServerMatch = {
         ...saved,
         processed: new Set(saved.processed ?? []),
@@ -283,7 +257,7 @@ function loadPersisted(): void {
       console.log(`[ludo-dz server] restored ${rooms.size} room(s), ${matches.size} match(es)`);
     }
   } catch {
-    /* first boot or unreadable file: start empty */
+    /* first boot or unreadable store: start empty */
   }
 }
 
@@ -896,13 +870,17 @@ io.on('connection', (socket) => {
   });
 });
 
-loadPersisted();
-matches.forEach((match) => {
-  if (!match.finished) scheduleNext(match);
-});
-
 const PORT = Number(process.env.PORT ?? 4000);
-httpServer.listen(PORT, '0.0.0.0', () => {
+
+void (async () => {
+  await loadPersisted();
+  matches.forEach((match) => {
+    if (!match.finished) scheduleNext(match);
+  });
   // eslint-disable-next-line no-console
-  console.log(`[ludo-dz server] listening on :${PORT}`);
-});
+  console.log(`[ludo-dz server] storage backend: ${storeBackend()}`);
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    // eslint-disable-next-line no-console
+    console.log(`[ludo-dz server] listening on :${PORT}`);
+  });
+})();
