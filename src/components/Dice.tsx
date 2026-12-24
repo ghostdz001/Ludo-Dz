@@ -246,7 +246,7 @@ export function Dice({
       onPointerCancel={cancelDrag}
       onKeyDown={handleKeyDown}
       className={cn(
-        'ludo-dice relative h-24 w-24 shrink-0 touch-none select-none sm:h-28 sm:w-28',
+        'ludo-dice relative h-14 w-14 shrink-0 touch-none select-none sm:h-16 sm:w-16',
         interactive && 'cursor-grab active:cursor-grabbing hover:brightness-105',
         drag && 'cursor-grabbing',
         !interactive && 'cursor-default',

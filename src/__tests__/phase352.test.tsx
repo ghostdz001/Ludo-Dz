@@ -133,7 +133,7 @@ describe('Phase 3.5A.2 GameScreen direct play', () => {
     expect(center).not.toBeNull();
     expect(center!.closest('.ludo-board-cell')).not.toBeNull();
     expect(center!.closest('.ludo-board-square')).not.toBeNull();
-    expect(container.querySelector('.ludo-sidebar-scroll')!.querySelector('[data-dice-center]')).toBeNull();
+    expect(container.querySelector('.ludo-sidebar-scroll')).toBeNull(); // Phase 3.7H: sidebar removed — turn status is a small chip above the board
     expect(center!.querySelector('[aria-label^="النرد"]')).not.toBeNull();
 
     // tap the glowing board token -> engine moves it 10 -> 12 and persists

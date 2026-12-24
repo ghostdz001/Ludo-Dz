@@ -273,6 +273,9 @@ body.ludo-locked {
 @media (min-width: 1024px) {
   .ludo-game-grid { grid-template-columns: minmax(0, 1fr) 280px; }
 }
+/* Phase 3.7H — local game has no sidebar anymore (status lives in a
+   small chip above the board), so its grid is always single-column. */
+.ludo-game-grid-single { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .ludo-board-cell {
   display: flex;
   flex-direction: column;
@@ -399,9 +402,9 @@ body.ludo-locked {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 19%;
-  min-width: 44px;
-  max-width: 104px;
+  width: 13%;
+  min-width: 38px;
+  max-width: 62px;
   z-index: 20;
   pointer-events: none;
 }
@@ -419,13 +422,14 @@ body.ludo-locked {
 }
 
 /* Dice must visibly MOVE: fast tumble while rolling + tap wiggle */
-.ludo-dice-rolling { animation: ludo-dice-tumble 650ms ease-in-out; }
+.ludo-dice { perspective: 700px; }
+.ludo-dice-rolling { animation: ludo-dice-tumble 650ms cubic-bezier(.25,.7,.3,1); }
 @keyframes ludo-dice-tumble {
-  0% { transform: rotate(0deg) translateY(0) scale(1); }
-  30% { transform: rotate(150deg) translateY(-12%) scale(1.14); }
-  55% { transform: rotate(255deg) translateY(3%) scale(0.95); }
-  80% { transform: rotate(325deg) translateY(-5%) scale(1.03); }
-  100% { transform: rotate(360deg) translateY(0) scale(1); }
+  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1); }
+  25% { transform: rotateX(190deg) rotateY(130deg) rotateZ(120deg) translateY(-14%) scale(1.16); }
+  50% { transform: rotateX(370deg) rotateY(250deg) rotateZ(210deg) translateY(3%) scale(.95); }
+  75% { transform: rotateX(550deg) rotateY(320deg) rotateZ(290deg) translateY(-6%) scale(1.05); }
+  100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(360deg) translateY(0) scale(1); }
 }
 .ludo-dice-wiggle { animation: ludo-dice-wiggle 300ms ease-in-out; }
 @keyframes ludo-dice-wiggle {
