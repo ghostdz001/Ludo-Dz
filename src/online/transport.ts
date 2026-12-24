@@ -52,6 +52,12 @@ export interface MatchSeatMeta {
 
 export interface MatchPayload {
   matchId: string;
+  /** Phase 3.7G: tournament leg ('sf1'|'sf2'|'final') or null. */
+  leg?: string | null;
+  /** Phase 3.7G: next leg's match id, present on finished payloads. */
+  nextMatchId?: string | null;
+  /** Phase 3.7G: champion colour on the final's finished payload. */
+  champion?: PlayerColor | null;
   version: number;
   state: GameState;
   events: GameEvent[];
@@ -88,6 +94,8 @@ export interface RoomTransport {
   onChatHistory(cb: (messages: ChatMessage[]) => void): () => void;
   requestChatHistory(code: string): void;
   spectate(code: string): Promise<{ ok: true; matchId: string } | { ok: false }>;
+  /** Phase 3.7G: enable/disable knockout tournament (host, socket only). */
+  setTournament(code: string, enabled: boolean): void;
 }
 
 export type { ChatMessage };
@@ -177,6 +185,7 @@ export const localRoomTransport: RoomTransport = {
   async spectate() {
     return { ok: false };
   },
+  setTournament: noop,
 };
 
 let resolved: Promise<RoomTransport> | null = null;

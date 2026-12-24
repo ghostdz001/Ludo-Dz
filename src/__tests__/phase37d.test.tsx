@@ -80,6 +80,7 @@ function makeFakeTransport(history: ChatMessage[] = []) {
       hist.forEach((cb) => cb(history));
     },
     spectate: async () => ({ ok: true as const, matchId: 'match-37d' }),
+    setTournament: () => undefined,
   };
   return {
     transport,

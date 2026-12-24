@@ -60,6 +60,15 @@ export interface OnlineSeat {
   lastSeenAt: number;
 }
 
+/** Phase 3.7G — knockout bracket state (4 seats, server-driven). */
+export interface TournamentInfo {
+  stage: 'sf1' | 'sf2' | 'final' | 'done';
+  sf1Winner: PlayerColor | null;
+  sf2Winner: PlayerColor | null;
+  champion: PlayerColor | null;
+  currentMatchId: string | null;
+}
+
 export interface OnlineRoom {
   code: string;
   hostUserId: string;
@@ -69,6 +78,8 @@ export interface OnlineRoom {
   seats: OnlineSeat[];
   /** Phase 3.7C: server match id while playing (socket transport). */
   matchId?: string | null;
+  /** Phase 3.7G: knockout bracket when tournament mode is enabled. */
+  tournament?: TournamentInfo | null;
 }
 
 export interface SeatInput {

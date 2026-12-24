@@ -80,6 +80,7 @@ function makeFakeTransport(initial: MatchPayload) {
     onChatHistory: () => () => undefined,
     requestChatHistory: () => undefined,
     spectate: async () => ({ ok: true as const, matchId: 'match-37c' }),
+    setTournament: () => undefined,
   };
   return {
     transport,

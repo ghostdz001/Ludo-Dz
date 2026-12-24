@@ -3,6 +3,7 @@ import type { Translations } from '../i18n/translations';
 import type { Lang } from '../lib/types';
 import type { PlayerColor } from '../lib/types';
 import { CHARACTERS, getCharacterById } from '../data/characters';
+import { PLAYER_HEX } from '../game/constants';
 import {
   canStartRoom,
   isRoomHost,
@@ -29,6 +30,59 @@ import { cn } from '../lib/cn';
  * Room state syncs live via the local transport today (tabs of this
  * device); the Supabase transport replaces it without UI changes.
  */
+
+function BracketRow({
+  label,
+  aName,
+  bName,
+  aColor,
+  bColor,
+  winnerColor,
+  active,
+}: {
+  label: string;
+  aName: string | null;
+  bName: string | null;
+  aColor: PlayerColor | null;
+  bColor: PlayerColor | null;
+  winnerColor: PlayerColor | null;
+  active?: boolean;
+}) {
+  const chip = (name: string | null, color: PlayerColor | null) => {
+    const isWinner = Boolean(color && winnerColor && color === winnerColor);
+    return (
+      <span
+        className={cn(
+          'inline-flex min-w-0 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-black',
+          isWinner ? 'border-gold-400/70 bg-gold-400/15 text-gold-200' : 'border-cream-100/15 bg-night-950/50 text-cream-100',
+        )}
+      >
+        {color ? (
+          <span
+            aria-hidden="true"
+            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+            style={{ background: PLAYER_HEX[color].main }}
+          />
+        ) : null}
+        <span className="truncate">{name ?? '—'}</span>
+        {isWinner ? <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-gold-300" /> : null}
+      </span>
+    );
+  };
+  return (
+    <div className="rounded-2xl border border-cream-100/10 bg-night-950/30 p-3 text-center">
+      <p className="mb-2 flex items-center justify-center gap-1.5 text-[11px] font-black tracking-wide text-gold-300">
+        {active ? <span className="h-2 w-2 animate-pulse rounded-full bg-gold-400" aria-hidden="true" /> : null}
+        {label}
+      </p>
+      <div className="flex items-center justify-center gap-2">
+        {chip(aName, aColor)}
+        <span className="dz-ltr text-[10px] font-black text-cream-200/50">VS</span>
+        {chip(bName, bColor)}
+      </div>
+    </div>
+  );
+}
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -382,6 +436,50 @@ export function RoomLobbyScreen({
         })}
       </div>
 
+      {room.tournament ? (
+        <Panel className="p-5">
+          <h3 className="mb-3 flex items-center justify-center gap-2 text-center text-base font-black text-gold-300">
+            <Icon name="trophy" className="h-5 w-5" />
+            {t.tournamentMode}
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <BracketRow
+              label={t.tournamentSf1}
+              aName={plan[0]?.name ?? null}
+              bName={plan[1]?.name ?? null}
+              aColor={plan[0]?.color ?? null}
+              bColor={plan[1]?.color ?? null}
+              winnerColor={room.tournament.sf1Winner}
+              active={room.tournament.stage === 'sf1'}
+            />
+            <BracketRow
+              label={t.tournamentSf2}
+              aName={plan[2]?.name ?? null}
+              bName={plan[3]?.name ?? null}
+              aColor={plan[2]?.color ?? null}
+              bColor={plan[3]?.color ?? null}
+              winnerColor={room.tournament.sf2Winner}
+              active={room.tournament.stage === 'sf2'}
+            />
+            <BracketRow
+              label={t.tournamentFinal}
+              aName={room.tournament.sf1Winner ? (room.seats.find((x) => x.color === room.tournament?.sf1Winner)?.name ?? null) : null}
+              bName={room.tournament.sf2Winner ? (room.seats.find((x) => x.color === room.tournament?.sf2Winner)?.name ?? null) : null}
+              aColor={room.tournament.sf1Winner}
+              bColor={room.tournament.sf2Winner}
+              winnerColor={room.tournament.champion}
+              active={room.tournament.stage === 'final'}
+            />
+          </div>
+          {room.tournament.stage === 'done' && room.tournament.champion ? (
+            <p className="mt-3 flex items-center justify-center gap-2 text-center text-sm font-black text-gold-300">
+              <Icon name="trophy" className="h-5 w-5" />
+              {t.tournamentChampion}: {room.seats.find((x) => x.color === room.tournament?.champion)?.name ?? ''}
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
+
       <RoomChat t={t} messages={chat.messages} currentUserId={userId} onSend={chat.send} />
 
       {playing && !showVs ? (
@@ -432,6 +530,17 @@ export function RoomLobbyScreen({
 
         {amHost ? (
           <>
+            {transport.kind === 'socket' ? (
+              <GhostButton
+                onClick={() => transport.setTournament(code, !room.tournament)}
+                disabled={playing}
+                aria-pressed={Boolean(room.tournament)}
+              >
+                <Icon name="trophy" className="h-5 w-5" />
+                {t.tournamentMode}
+                {room.tournament ? <Icon name="check" className="h-4 w-4 text-gold-300" /> : null}
+              </GhostButton>
+            ) : null}
             <GhostButton onClick={handleFillBots} disabled={room.seats.length >= room.targetPlayers}>
               <Icon name="cpu" className="h-5 w-5" />
               {t.onlineFillBots}
@@ -448,6 +557,10 @@ export function RoomLobbyScreen({
           {t.onlineLeaveRoom}
         </GhostButton>
       </div>
+
+      {transport.kind === 'socket' && amHost && !playing && room.seats.length < 4 ? (
+        <p className="text-center text-xs font-bold text-cream-200/55">{t.tournamentNeeds4}</p>
+      ) : null}
 
       {!amHost && readyToStart && !playing ? (
         <p className="text-center text-sm font-bold text-cream-200/60">{t.onlineWaitingHost}</p>
