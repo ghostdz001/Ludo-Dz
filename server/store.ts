@@ -18,6 +18,16 @@
  * rooms, matches, match counter and session-token hashes.
  */
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+
+// Auto-load a local `.env` (repo root) when present — Node >= 20.12.
+// Real environment variables (hosting) always win: loadEnvFile never
+// overrides values that are already set. Guarded: older Node or a
+// missing file simply keeps the previous behaviour.
+try {
+  (process as { loadEnvFile?: () => void }).loadEnvFile?.();
+} catch {
+  /* no .env file (or unsupported Node): rely on process env */
+}
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
