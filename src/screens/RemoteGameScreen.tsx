@@ -433,7 +433,7 @@ export function RemoteGameScreen({
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: current ? PLAYER_HEX[current.color].main : '#FFC857' }} />
             <span className="truncate">{statusText}</span>
           </div>
-          {remote.message && remote.messageKey ? (
+          {remote.message && remote.messageKey && remote.messageKey !== 'msgNoMoves' ? (
             <div className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-extrabold text-gold-300">
               {t[remote.messageKey]}
             </div>

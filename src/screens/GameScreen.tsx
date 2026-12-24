@@ -4,7 +4,7 @@ import type { GameSpeed, Lang, PlayerColor } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
-import { finishedCount, legalMoves } from '../game/engine';
+import { finishedCount } from '../game/engine';
 import { useLudoGame } from '../game/useLudoGame';
 import { useWakeLock } from '../lib/wakeLock';
 import { WinConfetti } from '../components/WinConfetti';
@@ -141,8 +141,6 @@ export function GameScreen({
   useWakeLock(game.state.phase !== 'finished');
 
   const { state, current } = game;
-  const moves = legalMoves(state);
-  const noMoves = state.phase === 'move' && moves.length === 0;
   const winner = result ? state.players.find((p) => p.color === result.winnerColor) : null;
   const winnerChar = winner ? getCharacterById(winner.characterId ?? 'fares-alger') : null;
 
@@ -225,9 +223,7 @@ export function GameScreen({
       ? `${t.aiThinking} ${current.name}`
       : state.phase === 'roll'
         ? t.yourTurn
-        : noMoves
-          ? t.msgNoMoves
-          : t.tapTokenToMove;
+        : t.tapTokenToMove;
 
   const doRestart = () => {
     setConfirmRestart(false);
@@ -357,7 +353,7 @@ export function GameScreen({
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PLAYER_HEX[current.color].main }} />
             <span className="truncate">{statusText}</span>
           </div>
-          {game.messageKey ? (
+          {game.messageKey && game.messageKey !== 'msgNoMoves' ? (
             <div className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-extrabold text-gold-300">
               {t[game.messageKey]}
             </div>
