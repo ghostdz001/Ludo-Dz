@@ -83,16 +83,45 @@ function handleMatchPayload(raw: unknown): void {
   matchListeners.forEach((cb) => cb(p));
 }
 
+const TOKEN_STORE_KEY = 'ludo-dz:online-token:v1';
+
+function loadStoredToken(userId: string): string | null {
+  try {
+    const raw = localStorage.getItem(TOKEN_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return typeof parsed?.[userId] === 'string' ? parsed[userId] : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(userId: string, token: string): void {
+  try {
+    const raw = localStorage.getItem(TOKEN_STORE_KEY);
+    const parsed = (raw ? (JSON.parse(raw) as Record<string, string>) : {}) ?? {};
+    parsed[userId] = token;
+    localStorage.setItem(TOKEN_STORE_KEY, JSON.stringify(parsed));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function ensureSocket(): Socket {
   if (socket) return socket;
   const userId = getSessionUserId();
+  const storedToken = loadStoredToken(userId);
   socket = io({
-    auth: { userId },
+    auth: storedToken ? { userId, token: storedToken } : { userId },
     transports: ['polling', 'websocket'],
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 800,
     timeout: 4000,
+  });
+
+  socket.on('auth:issued', (data: { userId?: string; token?: string }) => {
+    if (data?.userId && data?.token) storeToken(data.userId, data.token);
   });
 
   socket.on('room:updated', (room: ServerPublicRoom) => {

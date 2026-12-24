@@ -12,3 +12,4 @@ dist/
 server/data.json
 server/data*.json
 *.tmp
+server/*.bak

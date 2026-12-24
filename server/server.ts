@@ -25,8 +25,8 @@
  * Dev: Vite proxies /socket.io to this port (see vite.config.ts).
  */
 import { createServer } from 'node:http';
-import { randomInt } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
@@ -116,6 +116,81 @@ const chatLog = new Map<string, ChatMessage[]>();
 let matchCounter = 0;
 
 /* ------------------------------------------------------------------ */
+/* Phase 3.7E — session tokens + rate limiting (production hardening)  */
+/* ------------------------------------------------------------------ */
+
+/** userId → sha256(token). Tokens are issued by the server and must be
+ *  presented on later connections, so knowing a userId alone no longer
+ *  allows impersonation. (Real accounts/OAuth remain future work.) */
+const userTokens = new Map<string, string>();
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+const rateBuckets = new Map<string, { tokens: number; last: number }>();
+
+/** Token-bucket limiter. Returns false when the bucket is empty. */
+function rateAllow(key: string, cap: number, refillPerSec: number): boolean {
+  const now = Date.now();
+  let bucket = rateBuckets.get(key);
+  if (!bucket) {
+    bucket = { tokens: cap, last: now };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.tokens = Math.min(cap, bucket.tokens + ((now - bucket.last) / 1000) * refillPerSec);
+  bucket.last = now;
+  if (bucket.tokens < 1) return false;
+  bucket.tokens -= 1;
+  return true;
+}
+
+/** Failed room-code guesses (join/spectate) throttle the socket. */
+function joinThrottled(socket: Socket): boolean {
+  const data = socket.data as { joinBlockedUntil?: number };
+  return Boolean(data.joinBlockedUntil && Date.now() < data.joinBlockedUntil);
+}
+
+function recordJoinFail(socket: Socket): void {
+  const data = socket.data as { joinFails?: number[]; joinBlockedUntil?: number };
+  const now = Date.now();
+  data.joinFails = (data.joinFails ?? []).filter((t) => now - t < 60_000);
+  data.joinFails.push(now);
+  if (data.joinFails.length >= 5) {
+    data.joinBlockedUntil = now + 30_000;
+    data.joinFails = [];
+  }
+}
+
+function cleanName(value: unknown): string {
+  return typeof value === 'string' ? value.trim().slice(0, 32) || 'Player' : 'Player';
+}
+
+function cleanCharacterId(value: unknown): string {
+  return typeof value === 'string' && value ? value.slice(0, 64) : 'fares-alger';
+}
+
+/** Wrap a socket handler so a malformed payload can never crash the process. */
+function safeOn(socket: Socket, event: string, handler: (...args: never[]) => void): void {
+  socket.on(event, (...args: unknown[]) => {
+    try {
+      (handler as (...a: unknown[]) => void)(...args);
+    } catch (err) {
+      const ack = args[args.length - 1];
+      if (typeof ack === 'function') {
+        try {
+          (ack as Ack)({ ok: false, error: 'bad-request' });
+        } catch {
+          /* socket already gone */
+        }
+      }
+      // eslint-disable-next-line no-console
+      console.error(`[ludo-dz server] handler error on ${event}:`, err);
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Persistence (JSON file; no external services required)              */
 /* ------------------------------------------------------------------ */
 
@@ -144,9 +219,23 @@ function persistNow(): void {
         processed: [...m.processed].slice(-1000),
         aiTimer: null,
       })),
+      tokens: Object.fromEntries(userTokens),
     };
     const tmp = `${DATA_FILE}.tmp`;
-    writeFileSync(tmp, JSON.stringify(data));
+    const fd = openSync(tmp, 'w');
+    try {
+      writeFileSync(fd, JSON.stringify(data));
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    // Keep the previous good file as .bak so a torn write can never
+    // destroy the last consistent state.
+    try {
+      if (existsSync(DATA_FILE)) renameSync(DATA_FILE, `${DATA_FILE}.bak`);
+    } catch {
+      /* rotation is best-effort */
+    }
     renameSync(tmp, DATA_FILE);
   } catch {
     /* storage is best-effort; gameplay continues in memory */
@@ -154,13 +243,25 @@ function persistNow(): void {
 }
 
 function loadPersisted(): void {
+  const parseFile = (file: string): unknown | null => {
+    try {
+      return JSON.parse(readFileSync(file, 'utf-8'));
+    } catch {
+      return null;
+    }
+  };
   try {
-    const raw = readFileSync(DATA_FILE, 'utf-8');
-    const data = JSON.parse(raw) as {
+    const parsed = parseFile(DATA_FILE) ?? parseFile(`${DATA_FILE}.bak`);
+    if (!parsed || typeof parsed !== 'object') return;
+    const data = parsed as {
       matchCounter?: number;
       rooms?: ServerRoom[];
       matches?: Array<Omit<ServerMatch, 'processed' | 'aiTimer'> & { processed?: string[] }>;
+      tokens?: Record<string, string>;
     };
+    for (const [userId, hash] of Object.entries(data.tokens ?? {})) {
+      if (typeof hash === 'string') userTokens.set(userId, hash);
+    }
     matchCounter = Number(data.matchCounter ?? 0);
     for (const room of data.rooms ?? []) {
       room.seats = room.seats.map((seat) => ({ ...seat, connected: seat.isBot ? true : false }));
@@ -208,13 +309,34 @@ function pushSystem(room: ServerRoom, system: NonNullable<ChatMessage['system']>
   });
 }
 
-const httpServer = createServer((_req, res) => {
+const httpServer = createServer((req, res) => {
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        ok: true,
+        rooms: rooms.size,
+        matches: matches.size,
+        uptimeSec: Math.round(process.uptime()),
+      }),
+    );
+    return;
+  }
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
   res.end('LUDO DZ realtime server — connect via Socket.IO at /socket.io');
 });
 
+const ALLOWED_ORIGINS = (process.env.LUDO_ALLOWED_ORIGINS ?? '*')
+  .split(',')
+  .map((part) => part.trim())
+  .filter(Boolean);
+if (ALLOWED_ORIGINS.length === 1 && ALLOWED_ORIGINS[0] === '*') {
+  // eslint-disable-next-line no-console
+  console.warn('[ludo-dz server] WARNING: LUDO_ALLOWED_ORIGINS=* allows any website to connect; set explicit origins in production');
+}
+
 const io = new Server(httpServer, {
-  cors: { origin: '*' },
+  cors: { origin: ALLOWED_ORIGINS.length === 1 && ALLOWED_ORIGINS[0] === '*' ? '*' : ALLOWED_ORIGINS },
   transports: ['polling', 'websocket'],
 });
 
@@ -436,6 +558,11 @@ function handleIntent(
   if (match.takeover.includes(current.color)) {
     return reply({ ok: false, error: 'taken-over' });
   }
+  // Only turn-owner intents consume budget (probes by others are
+  // already rejected above); generous caps still stop floods.
+  if (!rateAllow(`intent:${userId}`, 60, 20)) {
+    return reply({ ok: false, error: 'rate-limited' });
+  }
   delete match.missingSince[current.color];
   try {
     if (kind === 'roll') {
@@ -459,10 +586,31 @@ function handleIntent(
 /* ------------------------------------------------------------------ */
 
 io.on('connection', (socket) => {
+  // Phase 3.7E: session-token gate. First contact for a userId issues
+  // a token ('auth:issued'); later contacts must present it.
+  const rawAuth = (socket.handshake.auth ?? {}) as { userId?: unknown; token?: unknown };
+  const claimedUser = typeof rawAuth.userId === 'string' && rawAuth.userId ? rawAuth.userId : null;
+  if (claimedUser) {
+    const knownHash = userTokens.get(claimedUser);
+    const presented = typeof rawAuth.token === 'string' ? rawAuth.token : '';
+    if (knownHash) {
+      if (!presented || hashToken(presented) !== knownHash) {
+        socket.emit('auth:rejected', { error: 'bad-token' });
+        socket.disconnect(true);
+        return;
+      }
+    } else {
+      const token = randomBytes(24).toString('hex');
+      userTokens.set(claimedUser, hashToken(token));
+      socket.emit('auth:issued', { userId: claimedUser, token });
+      persistSoon();
+    }
+  }
+
   const initialUser = getUserId(socket);
   if (initialUser) bindUser(socket, initialUser);
 
-  socket.on('room:create', (payload: { name?: string; characterId?: string; targetPlayers?: number }, ack?: Ack) => {
+  safeOn(socket, 'room:create', (payload: { name?: string; characterId?: string; targetPlayers?: number }, ack?: Ack) => {
     const userId = getUserId(socket);
     const reply = (d: unknown) => ack?.(d);
     if (!userId) return reply({ ok: false, error: 'no-user' });
@@ -471,8 +619,8 @@ io.on('connection', (socket) => {
     while (rooms.has(code)) code = generateRoomCode();
     const base = createRoomState(code, target, {
       userId,
-      name: payload?.name?.trim() || 'Player',
-      characterId: payload?.characterId ?? 'fares-alger',
+      name: cleanName(payload?.name),
+      characterId: cleanCharacterId(payload?.characterId),
     }, Date.now());
     const room: ServerRoom = {
       ...base,
@@ -487,20 +635,27 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
-  socket.on('room:join', (payload: { code?: string; name?: string; characterId?: string }, ack?: Ack) => {
+  safeOn(socket, 'room:join', (payload: { code?: string; name?: string; characterId?: string }, ack?: Ack) => {
     const userId = getUserId(socket);
     const reply = (d: unknown) => ack?.(d);
     if (!userId) return reply({ ok: false, error: 'no-user' });
+    if (joinThrottled(socket)) return reply({ ok: false, error: 'throttled' });
     const code = normalizeRoomCode(payload?.code ?? '');
     const room = rooms.get(code);
-    if (!room) return reply({ ok: false, error: 'invalid' });
+    if (!room) {
+      recordJoinFail(socket);
+      return reply({ ok: false, error: 'invalid' });
+    }
     const wasPresent = room.seats.some((x) => x.userId === userId);
     const joined = joinSeatToRoom(room as OnlineRoom, {
       userId,
-      name: payload?.name?.trim() || 'Player',
-      characterId: payload?.characterId ?? 'fares-alger',
+      name: cleanName(payload?.name),
+      characterId: cleanCharacterId(payload?.characterId),
     }, Date.now());
-    if (!joined) return reply({ ok: false, error: 'full' });
+    if (!joined) {
+      recordJoinFail(socket);
+      return reply({ ok: false, error: 'full' });
+    }
     room.seats = joined.seats.map((s) => {
       const prev = room.seats.find((x) => x.userId === s.userId);
       return { ...s, connected: s.userId === userId ? true : (prev?.connected ?? false) };
@@ -511,7 +666,7 @@ io.on('connection', (socket) => {
     reply({ ok: true, room: publicRoom(room) });
     broadcastRoom(room);
     if (!wasPresent) {
-      pushSystem(room, 'join', payload?.name?.trim() || 'Player');
+      pushSystem(room, 'join', cleanName(payload?.name));
     }
     if (room.matchId) {
       const match = matches.get(room.matchId);
@@ -520,13 +675,13 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
-  socket.on('room:ping', (payload: { code?: string }) => {
+  safeOn(socket, 'room:ping', (payload: { code?: string }) => {
     const userId = getUserId(socket);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
     if (userId && room) touchSeatOf(room, userId);
   });
 
-  socket.on('room:ready', (payload: { code?: string; ready?: boolean }, ack?: Ack) => {
+  safeOn(socket, 'room:ready', (payload: { code?: string; ready?: boolean }, ack?: Ack) => {
     const userId = getUserId(socket);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
     if (!userId || !room) {
@@ -543,7 +698,7 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
-  socket.on('room:fillBots', (payload: { code?: string; bots?: { name: string; characterId: string }[] }, ack?: Ack) => {
+  safeOn(socket, 'room:fillBots', (payload: { code?: string; bots?: { name: string; characterId: string }[] }, ack?: Ack) => {
     const userId = getUserId(socket);
     const reply = (d: unknown) => ack?.(d);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
@@ -559,7 +714,7 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
-  socket.on('room:start', (payload: { code?: string }, ack?: Ack) => {
+  safeOn(socket, 'room:start', (payload: { code?: string }, ack?: Ack) => {
     const userId = getUserId(socket);
     const reply = (d: unknown) => ack?.(d);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
@@ -608,15 +763,15 @@ io.on('connection', (socket) => {
     scheduleNext(match);
   });
 
-  socket.on('match:roll', (payload: { matchId?: string; intentId?: string }, ack?: Ack) => {
+  safeOn(socket, 'match:roll', (payload: { matchId?: string; intentId?: string }, ack?: Ack) => {
     handleIntent(socket, payload ?? {}, ack, 'roll');
   });
 
-  socket.on('match:move', (payload: { matchId?: string; intentId?: string; tokenIndex?: number }, ack?: Ack) => {
+  safeOn(socket, 'match:move', (payload: { matchId?: string; intentId?: string; tokenIndex?: number }, ack?: Ack) => {
     handleIntent(socket, payload ?? {}, ack, 'move');
   });
 
-  socket.on('match:restart', (payload: { matchId?: string }, ack?: Ack) => {
+  safeOn(socket, 'match:restart', (payload: { matchId?: string }, ack?: Ack) => {
     const reply = (d: unknown) => ack?.(d);
     const userId = getUserId(socket);
     const match = payload?.matchId ? matches.get(payload.matchId) : undefined;
@@ -637,7 +792,7 @@ io.on('connection', (socket) => {
     scheduleNext(match);
   });
 
-  socket.on('match:resync', (payload: { matchId?: string }) => {
+  safeOn(socket, 'match:resync', (payload: { matchId?: string }) => {
     const match = payload?.matchId ? matches.get(payload.matchId) : undefined;
     if (!match) return;
     socket.join(`room:${match.roomCode}`);
@@ -646,13 +801,18 @@ io.on('connection', (socket) => {
     socket.emit('match:snapshot', matchPayload(match, []));
   });
 
-  socket.on('match:spectate', (payload: { code?: string }, ack?: Ack) => {
+  safeOn(socket, 'match:spectate', (payload: { code?: string }, ack?: Ack) => {
     const reply = (d: unknown) => ack?.(d);
+    if (joinThrottled(socket)) return reply({ ok: false, error: 'throttled' });
     const code = normalizeRoomCode(payload?.code ?? '');
     const room = rooms.get(code);
-    if (!room) return reply({ ok: false, error: 'invalid' });
+    if (!room) {
+      recordJoinFail(socket);
+      return reply({ ok: false, error: 'invalid' });
+    }
     const match = room.matchId ? matches.get(room.matchId) : undefined;
     if (!room.matchId || !match || room.status !== 'playing') {
+      recordJoinFail(socket);
       return reply({ ok: false, error: 'not-playing' });
     }
     socket.join(`room:${code}`);
@@ -660,11 +820,15 @@ io.on('connection', (socket) => {
     socket.emit('match:snapshot', matchPayload(match, []));
   });
 
-  socket.on('chat:send', (payload: { code?: string; text?: string; name?: string }) => {
+  safeOn(socket, 'chat:send', (payload: { code?: string; text?: string; name?: string }, ack?: Ack) => {
+    const reply = (d: unknown) => ack?.(d);
     const userId = getUserId(socket);
     const code = normalizeRoomCode(payload?.code ?? '');
     const room = rooms.get(code);
-    if (!room || !socket.rooms.has(`room:${code}`)) return;
+    if (!room || !socket.rooms.has(`room:${code}`)) return reply({ ok: false, error: 'not-in-room' });
+    if (!rateAllow(`chat:${userId ?? socket.id}`, 8, 2)) {
+      return reply({ ok: false, error: 'rate-limited' });
+    }
     const text = String(payload?.text ?? '')
       .replace(/[\u0000-\u001F\u007F]/g, ' ')
       .trim()
@@ -681,14 +845,15 @@ io.on('connection', (socket) => {
       ts: Date.now(),
       kind: 'chat',
     });
+    reply({ ok: true });
   });
 
-  socket.on('chat:history', (payload: { code?: string }) => {
+  safeOn(socket, 'chat:history', (payload: { code?: string }) => {
     const code = normalizeRoomCode(payload?.code ?? '');
     socket.emit('chat:history', chatLog.get(code) ?? []);
   });
 
-  socket.on('room:leave', (payload: { code?: string }) => {
+  safeOn(socket, 'room:leave', (payload: { code?: string }) => {
     const userId = getUserId(socket);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
     if (!userId || !room) return;
@@ -711,7 +876,7 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
-  socket.on('disconnect', () => {
+  safeOn(socket, 'disconnect', () => {
     const userId = getUserId(socket);
     if (!userId) return;
     rooms.forEach((room) => {
