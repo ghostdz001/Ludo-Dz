@@ -13,3 +13,6 @@ server/data.json
 server/data*.json
 *.tmp
 server/*.bak
+
+# Generated download artifact (never commit)
+Ludo-Dz.zip
