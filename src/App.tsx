@@ -53,6 +53,7 @@ import { RemoteGameScreen } from './screens/RemoteGameScreen';
 import {
   localRoomTransport,
   resolveRoomTransport,
+  type MatchPayload,
   type RoomTransport,
   type TransportStartOutcome,
 } from './online/transport';
@@ -352,11 +353,34 @@ export default function App() {
     [navigate],
   );
 
-  /* Phase 3.7C: leave a remote match back to its room lobby (seat kept). */
+  /* Phase 3.7G: auto-advance to the next tournament leg. */
+  const nextMatchTimerRef = useRef<number | null>(null);
+  const handleNextMatch = useCallback((payload: MatchPayload) => {
+    if (!payload.nextMatchId) return;
+    const nextId = payload.nextMatchId;
+    if (nextMatchTimerRef.current) window.clearTimeout(nextMatchTimerRef.current);
+    nextMatchTimerRef.current = window.setTimeout(() => {
+      setRemoteMatch((prev) =>
+        prev ? { matchId: nextId, roomCode: prev.roomCode, isHost: prev.isHost } : prev,
+      );
+      setMatchId((n) => n + 1);
+    }, 4000);
+  }, []);
+
+  /* Phase 3.7C+: leave a remote match — actually LEAVE the room and go
+   * home. (Returning to the lobby looped straight back into the match:
+   * the lobby auto-enters any playing match on mount.) */
   const exitRemoteMatch = useCallback(() => {
+    if (nextMatchTimerRef.current) {
+      window.clearTimeout(nextMatchTimerRef.current);
+      nextMatchTimerRef.current = null;
+    }
+    const code = remoteMatch?.roomCode || roomCode;
+    if (code) (transport ?? localRoomTransport).leave(code);
     setRemoteMatch(null);
-    navigate(roomCode ? 'room' : 'online');
-  }, [navigate, roomCode]);
+    setRoomCode(null);
+    navigate('home');
+  }, [navigate, remoteMatch, roomCode, transport]);
 
   const resetLadder = useCallback(() => {
     const prog = { cleared: 0 };
@@ -583,6 +607,7 @@ export default function App() {
               isHost={remoteMatch.isHost}
               reducedMotion={settings.reducedMotion}
               onFinish={handleFinishMatch}
+              onNextMatch={handleNextMatch}
               onExit={exitRemoteMatch}
             />
           ) : matchConfig ? (

@@ -51,6 +51,7 @@ import {
   normalizeRoomCode,
   type OnlineRoom,
   type OnlineSeat,
+  type RoomStartSeat,
 } from '../src/online/rooms.ts';
 import { loadState, saveState, storeBackend, type PersistedData } from './store.ts';
 import type {
@@ -70,9 +71,21 @@ interface ServerSeat extends OnlineSeat {
   connected: boolean;
 }
 
+type TournamentLeg = 'sf1' | 'sf2' | 'final';
+
+interface TournamentState {
+  stage: TournamentLeg | 'done';
+  sf1Winner: PlayerColor | null;
+  sf2Winner: PlayerColor | null;
+  champion: PlayerColor | null;
+  currentMatchId: string | null;
+}
+
 interface ServerRoom extends Omit<OnlineRoom, 'seats'> {
   seats: ServerSeat[];
   matchId: string | null;
+  /** Phase 3.7G knockout bracket (4 seats): sf1 → sf2 → final. */
+  tournament?: TournamentState | null;
 }
 
 interface ServerMatch {
@@ -92,6 +105,8 @@ interface ServerMatch {
   takeover: PlayerColor[];
   /** Colour → timestamp since the human owner was last seen connected. */
   missingSince: Partial<Record<PlayerColor, number>>;
+  /** Tournament leg this match belongs to (undefined = friendly match). */
+  leg?: TournamentLeg;
 }
 
 export interface ChatMessage {
@@ -194,6 +209,8 @@ function safeOn(socket: Socket, event: string, handler: (...args: never[]) => vo
 /* ------------------------------------------------------------------ */
 
 const GRACE_MS = Math.max(0, Number(process.env.LUDO_GRACE_MS ?? 120_000));
+/** AI step delay (drills can lower it via LUDO_AI_DELAY_MS). */
+const AI_DELAY_MS = Math.max(0, Number(process.env.LUDO_AI_DELAY_MS ?? 650));
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -327,6 +344,7 @@ function publicRoom(room: ServerRoom) {
     matchId: room.matchId,
     createdAt: room.createdAt,
     seats: room.seats.map((s) => ({ ...s })),
+    tournament: room.tournament ?? null,
   };
 }
 
@@ -334,9 +352,16 @@ function broadcastRoom(room: ServerRoom): void {
   io.to(`room:${room.code}`).emit('room:updated', publicRoom(room));
 }
 
-function matchPayload(match: ServerMatch, events: GameEvent[]) {
+function matchPayload(
+  match: ServerMatch,
+  events: GameEvent[],
+  extra?: { nextMatchId?: string; champion?: PlayerColor | null },
+) {
   return {
     matchId: match.id,
+    leg: match.leg ?? null,
+    nextMatchId: extra?.nextMatchId ?? null,
+    champion: extra?.champion ?? null,
     version: match.version,
     state: match.state,
     events,
@@ -390,6 +415,66 @@ function clearAiTimer(match: ServerMatch): void {
   }
 }
 
+function planForColors(room: ServerRoom, colors: PlayerColor[]): RoomStartSeat[] {
+  return colors.map((color) => {
+    const seat = room.seats.find((x) => x.color === color);
+    return {
+      color,
+      name: seat?.name ?? 'Player',
+      characterId: seat?.characterId ?? 'fares-alger',
+      kind: seat?.isBot ? ('ai' as const) : ('human' as const),
+    };
+  });
+}
+
+/** Create (but do not announce) a match for the given seat plan. */
+function createLegMatch(room: ServerRoom, plan: RoomStartSeat[], leg?: TournamentLeg): ServerMatch {
+  const inputs: PlayerConfigInput[] = plan.map((seat) => ({
+    color: seat.color,
+    name: seat.name,
+    kind: seat.kind === 'ai' ? 'ai' : 'human',
+    characterId: seat.characterId,
+    aiDifficulty: seat.kind === 'ai' ? 'medium' : undefined,
+  }));
+  const seatUserByColor: Partial<Record<PlayerColor, string>> = {};
+  room.seats.forEach((seat) => {
+    if (!seat.isBot && plan.some((x) => x.color === seat.color)) seatUserByColor[seat.color] = seat.userId;
+  });
+  const matchId = `m-${room.code}-${++matchCounter}`;
+  const match: ServerMatch = {
+    id: matchId,
+    roomCode: room.code,
+    inputs,
+    state: createGame(inputs, Date.now()),
+    version: 1,
+    startedAt: Date.now(),
+    finished: false,
+    processed: new Set(),
+    seatUserByColor,
+    aiTimer: null,
+    scheduleToken: 0,
+    takeover: [],
+    missingSince: {},
+    leg,
+  };
+  matches.set(matchId, match);
+  return match;
+}
+
+/** Announce a created match to the room and start driving it. */
+function launchLeg(room: ServerRoom, match: ServerMatch): void {
+  room.status = 'playing';
+  room.matchId = match.id;
+  if (room.tournament && match.leg) {
+    room.tournament.stage = match.leg;
+    room.tournament.currentMatchId = match.id;
+  }
+  broadcastRoom(room);
+  io.to(`room:${room.code}`).emit('match:snapshot', matchPayload(match, []));
+  persistSoon();
+  scheduleNext(match);
+}
+
 /** Apply an engine transition, handle no-legal-move pass + finish, broadcast. */
 function commitTransition(match: ServerMatch, result: ApplyResult): void {
   match.state = result.state;
@@ -408,19 +493,51 @@ function commitTransition(match: ServerMatch, result: ApplyResult): void {
     match.finished = true;
     clearAiTimer(match);
     const result: MatchResult | null = matchResult(match.state, Date.now() - match.startedAt);
+    const winnerColor = match.state.winnerColor;
+    const room = rooms.get(match.roomCode);
+
+    // Tournament advancement: prepare the next leg (if any) so its id
+    // can ride along with the finished payload.
+    let nextMatch: ServerMatch | null = null;
+    let champion: PlayerColor | null = null;
+    if (room?.tournament && match.leg) {
+      const t = room.tournament;
+      if (match.leg === 'sf1') {
+        t.sf1Winner = winnerColor;
+        const plan = roomStartPlan(room as OnlineRoom);
+        nextMatch = createLegMatch(room, planForColors(room, [plan[2].color, plan[3].color]), 'sf2');
+      } else if (match.leg === 'sf2') {
+        t.sf2Winner = winnerColor;
+        if (t.sf1Winner) {
+          nextMatch = createLegMatch(room, planForColors(room, [t.sf1Winner, winnerColor]), 'final');
+        }
+      } else if (match.leg === 'final') {
+        t.champion = winnerColor;
+        t.stage = 'done';
+        t.currentMatchId = null;
+        champion = winnerColor;
+      }
+    }
+
     io.to(`room:${match.roomCode}`).emit('match:finished', {
-      ...matchPayload(match, [...events, { type: 'winner', color: match.state.winnerColor }]),
+      ...matchPayload(match, [...events, { type: 'winner', color: winnerColor }], {
+        nextMatchId: nextMatch?.id,
+        champion,
+      }),
       result,
     });
-    const room = rooms.get(match.roomCode);
     if (room) {
-      room.status = 'waiting';
-      room.matchId = null;
-      room.seats.forEach((s) => {
-        s.ready = s.isBot;
-      });
       pushSystem(room, 'finish');
-      broadcastRoom(room);
+      if (nextMatch) {
+        launchLeg(room, nextMatch);
+      } else {
+        room.status = 'waiting';
+        room.matchId = null;
+        room.seats.forEach((s) => {
+          s.ready = s.isBot;
+        });
+        broadcastRoom(room);
+      }
     }
     persistSoon();
     return;
@@ -472,7 +589,7 @@ function scheduleNext(match: ServerMatch): void {
   match.aiTimer = setTimeout(() => {
     if (token !== match.scheduleToken || match.finished) return;
     aiStep(match);
-  }, 650);
+  }, AI_DELAY_MS);
 }
 
 /** A reconnected owner regains their seat (clears takeover + missing). */
@@ -697,44 +814,54 @@ io.on('connection', (socket) => {
     if (!canStartRoom(room as OnlineRoom)) return reply({ ok: false, error: 'not-ready' });
 
     const plan = roomStartPlan(room as OnlineRoom);
-    const inputs: PlayerConfigInput[] = plan.map((seat) => ({
-      color: seat.color,
-      name: seat.name,
-      kind: seat.kind === 'ai' ? 'ai' : 'human',
-      characterId: seat.characterId,
-      aiDifficulty: seat.kind === 'ai' ? 'medium' : undefined,
-    }));
-    const seatUserByColor: Partial<Record<PlayerColor, string>> = {};
-    room.seats.forEach((seat) => {
-      if (!seat.isBot) seatUserByColor[seat.color] = seat.userId;
-    });
 
-    const matchId = `m-${room.code}-${++matchCounter}`;
-    const match: ServerMatch = {
-      id: matchId,
-      roomCode: room.code,
-      inputs,
-      state: createGame(inputs, Date.now()),
-      version: 1,
-      startedAt: Date.now(),
-      finished: false,
-      processed: new Set(),
-      seatUserByColor,
-      aiTimer: null,
-      scheduleToken: 0,
-      takeover: [],
-      missingSince: {},
-    };
-    matches.set(matchId, match);
-    room.status = 'playing';
-    room.matchId = matchId;
+    // Tournament mode: 4 seats, knockout legs auto-advance server-side.
+    if (room.tournament) {
+      if (plan.length !== 4) return reply({ ok: false, error: 'tournament-needs-4' });
+      if (room.tournament.stage === 'done') {
+        room.tournament = {
+          stage: 'sf1',
+          sf1Winner: null,
+          sf2Winner: null,
+          champion: null,
+          currentMatchId: null,
+        };
+      }
+      const match = createLegMatch(room, planForColors(room, [plan[0].color, plan[1].color]), 'sf1');
+      reply({ ok: true, matchId: match.id });
+      pushSystem(room, 'start');
+      launchLeg(room, match);
+      return;
+    }
 
-    reply({ ok: true, matchId });
+    const match = createLegMatch(room, plan);
+    reply({ ok: true, matchId: match.id });
     pushSystem(room, 'start');
+    launchLeg(room, match);
+  });
+
+  safeOn(socket, 'room:tournament', (payload: { code?: string; enabled?: boolean }, ack?: Ack) => {
+    const reply = (d: unknown) => ack?.(d);
+    const userId = getUserId(socket);
+    const room = payload?.code ? rooms.get(payload.code) : undefined;
+    if (!userId || !room) return reply({ ok: false, error: 'not-found' });
+    if (!isHost(room, userId)) return reply({ ok: false, error: 'not-host' });
+    if (room.status !== 'waiting') return reply({ ok: false, error: 'already-playing' });
+    if (payload.enabled) {
+      if (room.seats.length !== 4) return reply({ ok: false, error: 'needs-4-seats' });
+      room.tournament = {
+        stage: 'sf1',
+        sf1Winner: null,
+        sf2Winner: null,
+        champion: null,
+        currentMatchId: null,
+      };
+    } else {
+      room.tournament = null;
+    }
+    reply({ ok: true });
     broadcastRoom(room);
-    io.to(`room:${room.code}`).emit('match:snapshot', matchPayload(match, []));
     persistSoon();
-    scheduleNext(match);
   });
 
   safeOn(socket, 'match:roll', (payload: { matchId?: string; intentId?: string }, ack?: Ack) => {
@@ -752,6 +879,7 @@ io.on('connection', (socket) => {
     if (!userId || !match) return reply({ ok: false, error: 'not-found' });
     const room = rooms.get(match.roomCode);
     if (!room || !isHost(room, userId)) return reply({ ok: false, error: 'not-host' });
+    if (match.leg) return reply({ ok: false, error: 'tournament-match' });
     clearAiTimer(match);
     match.state = createGame(match.inputs, Date.now());
     match.finished = false;

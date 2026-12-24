@@ -19,7 +19,7 @@ import { boardIdentitySlots, type BoardIdentitySlot } from './GameScreen';
 import { useRemoteMatch } from '../online/useRemoteMatch';
 import { useRoomChat } from '../online/useRoomChat';
 import { RoomChat } from '../components/RoomChat';
-import type { RoomTransport } from '../online/transport';
+import type { MatchPayload, RoomTransport } from '../online/transport';
 
 /**
  * Phase 3.7C — server-authoritative remote match screen.
@@ -37,6 +37,7 @@ const STR = {
   yourTurnNow: { ar: 'دورك الآن!', fr: 'À vous de jouer !', en: 'Your turn!' },
   onlineBadge: { ar: 'مباراة عبر الإنترنت', fr: 'Match en ligne', en: 'Online match' },
   watching: { ar: 'تشاهد هذه المباراة الآن', fr: 'Vous regardez ce match', en: 'You are watching this match' },
+  nextMatch: { ar: 'المباراة التالية تبدأ بعد لحظات…', fr: 'Le prochain match démarre dans quelques instants…', en: 'Next match starting shortly…' },
 } as const;
 
 function formatDuration(ms: number): string {
@@ -56,6 +57,8 @@ export interface RemoteGameScreenProps {
   isHost: boolean;
   reducedMotion: boolean;
   onFinish: (result: MatchResult) => void;
+  /** Phase 3.7G: called with the finished payload when a tournament next leg is queued. */
+  onNextMatch?: (payload: MatchPayload) => void;
   onExit: () => void;
 }
 
@@ -69,18 +72,23 @@ export function RemoteGameScreen({
   isHost,
   reducedMotion,
   onFinish,
+  onNextMatch,
   onExit,
 }: RemoteGameScreenProps) {
   const [paused, setPaused] = useState(false);
   const remote = useRemoteMatch(transport, matchId, myUserId, lang, {
     onFinished: (p) => {
       if (p.result) onFinish(p.result);
+      if (p.nextMatchId) onNextMatch?.(p);
     },
   });
   const payload = remote.payload;
   const state = payload?.state ?? null;
   const chat = useRoomChat(transport, roomCode);
   const result = payload?.result ?? null;
+  const leg = payload?.leg ?? null;
+  const nextMatchId = payload?.nextMatchId ?? null;
+  const championColor = payload?.champion ?? null;
 
   const [rolling, setRolling] = useState(false);
   const [diceValue, setDiceValue] = useState<number | null>(null);
@@ -347,6 +355,15 @@ export function RemoteGameScreen({
           <p className="mt-4 text-sm font-extrabold text-[var(--theme-accent)]">{t.winnerIs}</p>
           <p className="text-3xl font-black text-cream-50">{winner.name}</p>
           <p className="mt-1 text-sm font-bold text-cream-200/70">{winnerChar.name[lang]}</p>
+          {nextMatchId ? (
+            <p className="mt-3 animate-pulse text-sm font-black text-gold-300">{STR.nextMatch[lang]}</p>
+          ) : null}
+          {championColor ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-gold-400/50 bg-gold-400/10 px-3 py-1 text-sm font-black text-gold-300">
+              <Icon name="trophy" className="h-4 w-4" />
+              {t.tournamentChampion}: {winner.name}
+            </p>
+          ) : null}
 
           <div className="mt-6 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
@@ -397,7 +414,7 @@ export function RemoteGameScreen({
           </ol>
 
           <div className="mt-7 flex flex-wrap justify-center gap-3">
-            {isHost ? (
+            {isHost && !leg ? (
               <GoldButton onClick={() => remote.restartMatch()}>
                 <Icon name="play" className="h-5 w-5" filled />
                 {t.playAgain}
