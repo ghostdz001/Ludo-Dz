@@ -7,3 +7,9 @@ dist/
 !.env.example
 
 *.tsbuildinfo
+
+# Phase 3.7D server data (runtime state, never commit)
+server/data.json
+server/data*.json
+*.tmp
+server/*.bak

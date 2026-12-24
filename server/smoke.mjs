@@ -17,12 +17,15 @@ function check(name, cond, extra = '') {
   }
 }
 
-function connect(userId) {
+function connect(userId, token = null) {
   const socket = io(URL, {
-    auth: { userId },
+    auth: token ? { userId, token } : { userId },
     transports: ['polling', 'websocket'],
     reconnection: false,
     timeout: 8000,
+  });
+  socket.on('auth:issued', (d) => {
+    socket.sessionToken = d.token;
   });
   return socket;
 }
@@ -51,9 +54,13 @@ function waitFor(socket, event, predicate, timeoutMs = 15000) {
 }
 
 async function main() {
+  // Unique userIds per run: the server now binds token sessions to userIds.
+  const RUN = Date.now().toString(36);
+  const A_ID = `smoke-a-${RUN}`;
+  const B_ID = `smoke-b-${RUN}`;
   console.log('smoke: connecting clients A (host) and B (guest)…');
-  const a = connect('smoke-a');
-  const b = connect('smoke-b');
+  const a = connect(A_ID);
+  const b = connect(B_ID);
   await Promise.all([
     waitFor(a, 'connect', null, 8000),
     waitFor(b, 'connect', null, 8000),
@@ -101,10 +108,32 @@ async function main() {
   const wrongFirst = await b.timeout(5000).emitWithAck('match:roll', { matchId, intentId: 'wrong-first' });
   check('wrong-turn roll rejected at match start', wrongFirst.ok === false && wrongFirst.error === 'not-your-turn', JSON.stringify(wrongFirst));
 
+  // --- Phase 3.7D drills: room chat + spectator -----------------------
+  const chatSeen = waitFor(b, 'chat:message', (m) => m.text === 'hello from host', 8000);
+  a.emit('chat:send', { code, text: 'hello from host' });
+  const chatMsg = await chatSeen;
+  check('chat message delivered to room peer', chatMsg.name === 'SmokeHost' && chatMsg.kind === 'chat');
+
+  const histPromise = waitFor(a, 'chat:history', (msgs) => Array.isArray(msgs) && msgs.some((m) => m.text === 'hello from host'), 8000);
+  a.emit('chat:history', { code });
+  await histPromise;
+  check('chat history includes earlier message', true);
+
+  const spectator = connect(`smoke-spectator-${RUN}`);
+  await waitFor(spectator, 'connect', null, 8000);
+  const specBad = await spectator.timeout(5000).emitWithAck('match:spectate', { code: 'ZZZZZZ' });
+  check('spectate unknown room rejected', specBad.ok === false, JSON.stringify(specBad));
+  const specSnapPromise = waitFor(spectator, 'match:snapshot', (p2) => p2.matchId === matchId, 8000);
+  const specAck = await spectator.timeout(5000).emitWithAck('match:spectate', { code });
+  check('spectate live match accepted', specAck.ok === true && specAck.matchId === matchId, JSON.stringify(specAck));
+  await specSnapPromise;
+  check('spectator received live snapshot', true);
+  spectator.disconnect();
+
   // --- Play loop -------------------------------------------------------
   const clients = {
-    a: { socket: a, userId: 'smoke-a', latest: snapshots.a },
-    b: { socket: b, userId: 'smoke-b', latest: snapshots.b },
+    a: { socket: a, userId: A_ID, latest: snapshots.a },
+    b: { socket: b, userId: B_ID, latest: snapshots.b },
   };
   let finishedPayload = null;
   for (const key of ['a', 'b']) {
@@ -133,7 +162,11 @@ async function main() {
 
     if (state.phase === 'roll') {
       const intentId = `roll-${steps}-${mine.userId}`;
-      const ack = await mine.socket.timeout(5000).emitWithAck('match:roll', { matchId, intentId });
+      let ack = await mine.socket.timeout(5000).emitWithAck('match:roll', { matchId, intentId });
+      for (let attempt = 0; ack?.error === 'rate-limited' && attempt < 10; attempt += 1) {
+        await new Promise((r) => setTimeout(r, 300));
+        ack = await mine.socket.timeout(5000).emitWithAck('match:roll', { matchId, intentId });
+      }
       check(`step ${steps}: roll accepted`, ack.ok === true, JSON.stringify(ack));
       if (!dupChecked) {
         dupChecked = true;
@@ -147,11 +180,20 @@ async function main() {
     } else if (state.phase === 'move') {
       let moved = false;
       for (let token = 0; token < 4 && !moved; token += 1) {
-        const ack = await mine.socket.timeout(5000).emitWithAck('match:move', {
+        const intentId = `move-${steps}-${token}-${mine.userId}`;
+        let ack = await mine.socket.timeout(5000).emitWithAck('match:move', {
           matchId,
-          intentId: `move-${steps}-${token}-${mine.userId}`,
+          intentId,
           tokenIndex: token,
         });
+        for (let attempt = 0; ack?.error === 'rate-limited' && attempt < 10; attempt += 1) {
+          await new Promise((r) => setTimeout(r, 300));
+          ack = await mine.socket.timeout(5000).emitWithAck('match:move', {
+            matchId,
+            intentId,
+            tokenIndex: token,
+          });
+        }
         moved = ack.ok === true;
       }
       check(`step ${steps}: legal move found`, moved === true);
@@ -165,7 +207,8 @@ async function main() {
       const before = clients.b.latest?.version ?? 0;
       b.disconnect();
       await new Promise((r) => setTimeout(r, 400));
-      const b2 = connect('smoke-b');
+      const b2 = connect(B_ID, b.sessionToken ?? null);
+      check('reconnect presented session token', !!b.sessionToken);
       await waitFor(b2, 'connect', null, 8000);
       clients.b.socket = b2;
       b2.on('match:events', (p) => {
@@ -191,6 +234,36 @@ async function main() {
     check('rankings length equals players', finishedPayload.result.rankings.length === finishedPayload.state.players.length);
   }
   check('played a real sequence of steps', steps > 10, `steps=${steps}`);
+
+  // --- Phase 3.7E drills: token impersonation, chat rate limit, bad payloads, healthz ---
+  const impostor = connect(A_ID); // known userId, no token
+  const rejected = await waitFor(impostor, 'disconnect', null, 6000).then(() => true).catch(() => false);
+  check('impersonator without token disconnected', rejected);
+
+  let limited = 0;
+  for (let i = 0; i < 16; i += 1) {
+    try {
+      const ack = await a.timeout(4000).emitWithAck('chat:send', { code, text: `flood ${i}` });
+      if (ack && ack.ok === false && ack.error === 'rate-limited') limited += 1;
+    } catch {
+      /* timeouts also fine here */
+    }
+  }
+  check('chat flood rate-limited', limited >= 1, `limited=${limited}`);
+
+  const bad = connect(`smoke-bad-${RUN}`);
+  await waitFor(bad, 'connect', null, 8000);
+  const badAck = await bad.timeout(5000).emitWithAck('room:create', { name: 42, characterId: { x: 1 }, targetPlayers: 'banana' });
+  check('malformed create sanitized without crash', badAck.ok === true && /^[A-Z0-9]{6}$/.test(badAck.room?.code ?? ''), JSON.stringify(badAck));
+  bad.disconnect();
+
+  try {
+    const health = await fetch(`${URL}/healthz`);
+    const body = await health.json();
+    check('healthz endpoint ok', health.ok && body.ok === true && typeof body.rooms === 'number');
+  } catch (e) {
+    check('healthz endpoint ok', false, String(e));
+  }
 
   a.disconnect();
   b.disconnect();

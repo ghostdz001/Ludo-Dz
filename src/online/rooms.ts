@@ -31,6 +31,23 @@ export function normalizeRoomCode(raw: string): string {
   return raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, ROOM_CODE_LENGTH);
 }
 
+/**
+ * Phase 3.7D — room chat message (shared client/server shape).
+ * `system` messages carry a kind instead of free text so every
+ * locale renders them properly.
+ */
+export interface ChatMessage {
+  id: string;
+  code: string;
+  userId: string;
+  name: string;
+  color: PlayerColor | null;
+  text: string;
+  ts: number;
+  kind: 'chat' | 'system';
+  system?: 'join' | 'leave' | 'start' | 'finish' | 'takeover';
+}
+
 export interface OnlineSeat {
   userId: string;
   name: string;

@@ -183,3 +183,52 @@ export function subscribeLocalRoom(listener: Listener): () => void {
 }
 
 export type { OnlineRoom, SeatInput };
+
+/* ------------------------------------------------------------------ */
+/* Phase 3.7D — local (cross-tab) room chat                            */
+/* ------------------------------------------------------------------ */
+
+const CHAT_EVENT = 'ludo-dz:chat';
+
+function chatKey(code: string): string {
+  return `ludo-dz:chat:v1:${code}`;
+}
+
+export function readLocalChat(code: string): import('./rooms').ChatMessage[] {
+  try {
+    const raw = localStorage.getItem(chatKey(code));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as import('./rooms').ChatMessage[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function sendLocalChat(code: string, message: import('./rooms').ChatMessage): void {
+  try {
+    const log = readLocalChat(code);
+    log.push(message);
+    if (log.length > 120) log.splice(0, log.length - 120);
+    localStorage.setItem(chatKey(code), JSON.stringify(log));
+  } catch {
+    /* storage unavailable: same-tab event below still notifies */
+  }
+  window.dispatchEvent(new CustomEvent(CHAT_EVENT, { detail: { code } }));
+}
+
+export function subscribeLocalChat(code: string, cb: () => void): () => void {
+  const onCustom = (e: Event) => {
+    const detail = (e as CustomEvent<{ code?: string }>).detail;
+    if (!detail || detail.code === code) cb();
+  };
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === chatKey(code)) cb();
+  };
+  window.addEventListener(CHAT_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(CHAT_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}

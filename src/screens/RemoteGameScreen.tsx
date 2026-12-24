@@ -17,6 +17,8 @@ import { GhostButton, GoldButton, Panel, PrimaryButton } from '../components/ui'
 import { cn } from '../lib/cn';
 import { boardIdentitySlots, type BoardIdentitySlot } from './GameScreen';
 import { useRemoteMatch } from '../online/useRemoteMatch';
+import { useRoomChat } from '../online/useRoomChat';
+import { RoomChat } from '../components/RoomChat';
 import type { RoomTransport } from '../online/transport';
 
 /**
@@ -34,6 +36,7 @@ const STR = {
   connectionLost: { ar: 'انقطع الاتصال — إعادة المحاولة تلقائياً', fr: 'Connexion perdue — nouvelle tentative…', en: 'Connection lost — retrying…' },
   yourTurnNow: { ar: 'دورك الآن!', fr: 'À vous de jouer !', en: 'Your turn!' },
   onlineBadge: { ar: 'مباراة عبر الإنترنت', fr: 'Match en ligne', en: 'Online match' },
+  watching: { ar: 'تشاهد هذه المباراة الآن', fr: 'Vous regardez ce match', en: 'You are watching this match' },
 } as const;
 
 function formatDuration(ms: number): string {
@@ -76,6 +79,7 @@ export function RemoteGameScreen({
   });
   const payload = remote.payload;
   const state = payload?.state ?? null;
+  const chat = useRoomChat(transport, roomCode);
   const result = payload?.result ?? null;
 
   const [rolling, setRolling] = useState(false);
@@ -270,9 +274,12 @@ export function RemoteGameScreen({
   };
 
   const canRoll = isMyTurn && state.phase === 'roll' && !rolling;
+  const isSpectator = payload !== null && myColor === null;
   const statusText = result
     ? `${t.winnerIs}: ${winner?.name ?? ''}`
-    : isMyTurn
+    : isSpectator
+      ? `${STR.watching[lang]} · ${t.turnOf} ${current.name}`
+      : isMyTurn
       ? state.phase === 'roll'
         ? `${t.yourTurn} — ${STR.yourTurnNow[lang]}`
         : t.tapTokenToMove
@@ -475,6 +482,7 @@ export function RemoteGameScreen({
                 {t.diceDragHint}
               </p>
             </Panel>
+            <RoomChat t={t} messages={chat.messages} currentUserId={myUserId} onSend={chat.send} />
           </div>
         </div>
       )}

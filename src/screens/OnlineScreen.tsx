@@ -20,6 +20,7 @@ export function OnlineScreen({
   initialCode,
   transport = localRoomTransport,
   onRoomReady,
+  onSpectate,
   onBack,
 }: {
   t: Translations;
@@ -30,11 +31,15 @@ export function OnlineScreen({
   /** Phase 3.7C: active room transport (defaults to the local preview). */
   transport?: RoomTransport;
   onRoomReady: (code: string) => void;
+  /** Phase 3.7D: spectate a live match by room code. */
+  onSpectate?: (matchId: string, code: string) => void;
   onBack: () => void;
 }) {
   const [targetPlayers, setTargetPlayers] = useState<2 | 3 | 4>(4);
   const [codeInput, setCodeInput] = useState(initialCode ?? '');
   const [joinError, setJoinError] = useState<'invalid' | 'full' | null>(null);
+  const [watchCode, setWatchCode] = useState('');
+  const [watchError, setWatchError] = useState(false);
   const autoJoinTried = useRef(false);
 
   const attemptJoin = async (raw: string) => {
@@ -63,6 +68,21 @@ export function OnlineScreen({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
+
+  const handleWatch = async () => {
+    const code = normalizeRoomCode(watchCode);
+    if (code.length < 6 || !onSpectate) {
+      setWatchError(true);
+      return;
+    }
+    const result = await transport.spectate(code);
+    if (result.ok) {
+      setWatchError(false);
+      onSpectate(result.matchId, code);
+    } else {
+      setWatchError(true);
+    }
+  };
 
   const handleCreate = async () => {
     try {
@@ -186,6 +206,44 @@ export function OnlineScreen({
         ) : null}
 
       </Panel>
+
+      {/* -------- Watch a live match (Phase 3.7D spectator) -------- */}
+      {onSpectate ? (
+        <Panel className="animate-fade-up p-6 sm:p-7">
+          <h2 className="text-xl font-black text-cream-50">{t.onlineWatchTitle}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-cream-200/70">{t.onlineWatchHint}</p>
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex-1">
+              <span className="mb-1.5 block text-sm font-bold text-cream-200/80">{t.onlineCodeLabel}</span>
+              <input
+                value={watchCode}
+                onChange={(e) => {
+                  setWatchCode(normalizeRoomCode(e.target.value));
+                  setWatchError(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleWatch();
+                }}
+                placeholder={t.onlineCodePlaceholder}
+                maxLength={6}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                className="dz-ltr w-full rounded-2xl border border-cream-100/15 bg-night-950/70 px-4 py-3.5 text-center text-xl font-black tracking-[0.3em] text-cream-50 placeholder:text-cream-200/30 focus:border-gold-400 focus:outline-none"
+              />
+            </label>
+            <GoldButton className="shrink-0 px-8" onClick={() => void handleWatch()}>
+              <Icon name="play" className="h-5 w-5" filled />
+              {t.onlineWatchButton}
+            </GoldButton>
+          </div>
+          {watchError ? (
+            <p role="alert" className="dz-pop-in mt-3 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-200">
+              {t.onlineWatchError}
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
     </div>
   );
 }
