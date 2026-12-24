@@ -15,12 +15,20 @@
  *   shared `chooseAIMove`.
  * - Reconnect: clients re-join with their stable session userId and
  *   request `match:resync` to receive the latest snapshot.
+ * - Phase 3.7D: rooms/matches persist to a JSON data file (survives
+ *   restarts), room chat (chat:send/history), spectators
+ *   (match:spectate), and a disconnect grace period
+ *   (LUDO_GRACE_MS, default 120000) after which the server AI takes
+ *   over the missing player's seat until they resync.
  *
  * Run: npm run server   (tsx server/server.ts, PORT env, default 4000)
  * Dev: Vite proxies /socket.io to this port (see vite.config.ts).
  */
 import { createServer } from 'node:http';
 import { randomInt } from 'node:crypto';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import {
   createGame,
@@ -82,13 +90,123 @@ interface ServerMatch {
   seatUserByColor: Partial<Record<PlayerColor, string>>;
   aiTimer: ReturnType<typeof setTimeout> | null;
   scheduleToken: number;
+  /** Colours currently driven by the AI after a disconnect takeover. */
+  takeover: PlayerColor[];
+  /** Colour → timestamp since the human owner was last seen connected. */
+  missingSince: Partial<Record<PlayerColor, number>>;
+}
+
+export interface ChatMessage {
+  id: string;
+  code: string;
+  userId: string;
+  name: string;
+  color: PlayerColor | null;
+  text: string;
+  ts: number;
+  kind: 'chat' | 'system';
+  system?: 'join' | 'leave' | 'start' | 'finish' | 'takeover';
 }
 
 type Ack = (data: unknown) => void;
 
 const rooms = new Map<string, ServerRoom>();
 const matches = new Map<string, ServerMatch>();
+const chatLog = new Map<string, ChatMessage[]>();
 let matchCounter = 0;
+
+/* ------------------------------------------------------------------ */
+/* Persistence (JSON file; no external services required)              */
+/* ------------------------------------------------------------------ */
+
+const DATA_FILE = process.env.LUDO_DATA_FILE
+  ? path.resolve(process.env.LUDO_DATA_FILE)
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), 'data.json');
+const GRACE_MS = Math.max(0, Number(process.env.LUDO_GRACE_MS ?? 120_000));
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistSoon(): void {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persistNow();
+  }, 200);
+}
+
+function persistNow(): void {
+  try {
+    const data = {
+      matchCounter,
+      rooms: [...rooms.values()],
+      matches: [...matches.values()].map((m) => ({
+        ...m,
+        processed: [...m.processed].slice(-1000),
+        aiTimer: null,
+      })),
+    };
+    const tmp = `${DATA_FILE}.tmp`;
+    writeFileSync(tmp, JSON.stringify(data));
+    renameSync(tmp, DATA_FILE);
+  } catch {
+    /* storage is best-effort; gameplay continues in memory */
+  }
+}
+
+function loadPersisted(): void {
+  try {
+    const raw = readFileSync(DATA_FILE, 'utf-8');
+    const data = JSON.parse(raw) as {
+      matchCounter?: number;
+      rooms?: ServerRoom[];
+      matches?: Array<Omit<ServerMatch, 'processed' | 'aiTimer'> & { processed?: string[] }>;
+    };
+    matchCounter = Number(data.matchCounter ?? 0);
+    for (const room of data.rooms ?? []) {
+      room.seats = room.seats.map((seat) => ({ ...seat, connected: seat.isBot ? true : false }));
+      rooms.set(room.code, room);
+    }
+    for (const saved of data.matches ?? []) {
+      const match: ServerMatch = {
+        ...saved,
+        processed: new Set(saved.processed ?? []),
+        aiTimer: null,
+        scheduleToken: 0,
+        takeover: saved.takeover ?? [],
+        missingSince: {},
+      };
+      matches.set(match.id, match);
+    }
+    if (rooms.size > 0 || matches.size > 0) {
+      // eslint-disable-next-line no-console
+      console.log(`[ludo-dz server] restored ${rooms.size} room(s), ${matches.size} match(es)`);
+    }
+  } catch {
+    /* first boot or unreadable file: start empty */
+  }
+}
+
+function pushChat(room: ServerRoom, msg: ChatMessage): void {
+  const log = chatLog.get(room.code) ?? [];
+  log.push(msg);
+  if (log.length > 120) log.splice(0, log.length - 120);
+  chatLog.set(room.code, log);
+  io.to(`room:${room.code}`).emit('chat:message', msg);
+}
+
+function pushSystem(room: ServerRoom, system: NonNullable<ChatMessage['system']>, name = ''): void {
+  pushChat(room, {
+    id: `sys-${Date.now().toString(36)}-${randomInt(0, 1_000_000_000).toString(36)}`,
+    code: room.code,
+    userId: '',
+    name,
+    color: null,
+    text: '',
+    ts: Date.now(),
+    kind: 'system',
+    system,
+  });
+}
 
 const httpServer = createServer((_req, res) => {
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
@@ -129,7 +247,8 @@ function matchPayload(match: ServerMatch, events: GameEvent[]) {
     seats: match.inputs.map((input) => ({
       color: input.color,
       userId: match.seatUserByColor[input.color] ?? null,
-      isBot: match.seatUserByColor[input.color] === undefined,
+      isBot: match.seatUserByColor[input.color] === undefined || match.takeover.includes(input.color),
+      takenOver: match.takeover.includes(input.color),
       name: input.name,
       characterId: input.characterId,
     })),
@@ -204,13 +323,22 @@ function commitTransition(match: ServerMatch, result: ApplyResult): void {
       room.seats.forEach((s) => {
         s.ready = s.isBot;
       });
+      pushSystem(room, 'finish');
       broadcastRoom(room);
     }
+    persistSoon();
     return;
   }
 
   broadcastMatch(match, events);
+  persistSoon();
   scheduleNext(match);
+}
+
+function seatConnected(match: ServerMatch, userId: string): boolean {
+  const room = rooms.get(match.roomCode);
+  const seat = room?.seats.find((s) => s.userId === userId);
+  return seat?.connected ?? false;
 }
 
 function scheduleNext(match: ServerMatch): void {
@@ -218,12 +346,53 @@ function scheduleNext(match: ServerMatch): void {
   if (match.finished) return;
   const current = currentPlayer(match.state);
   const owner = match.seatUserByColor[current.color];
-  if (owner !== undefined) return; // human seat: wait for an intent
+  const takenOver = match.takeover.includes(current.color);
+  if (owner !== undefined && !takenOver) {
+    // Human seat owns the turn. If they are disconnected, arm the
+    // grace timer; on expiry the AI takes over this seat (reversibly).
+    if (!seatConnected(match, owner)) {
+      if (!match.missingSince[current.color]) match.missingSince[current.color] = Date.now();
+      const remaining = GRACE_MS - (Date.now() - match.missingSince[current.color]);
+      const token = ++match.scheduleToken;
+      const color = current.color;
+      match.aiTimer = setTimeout(() => {
+        if (token !== match.scheduleToken || match.finished) return;
+        const nowCurrent = currentPlayer(match.state);
+        if (nowCurrent.color !== color) return;
+        if (!seatConnected(match, owner) && !match.takeover.includes(color)) {
+          match.takeover.push(color);
+          const room = rooms.get(match.roomCode);
+          const seat = room?.seats.find((s) => s.userId === owner);
+          if (room) pushSystem(room, 'takeover', seat?.name ?? '');
+          broadcastMatch(match, []);
+          persistSoon();
+        }
+        scheduleNext(match);
+      }, Math.max(50, remaining));
+    }
+    return; // wait for a human intent (or the grace takeover above)
+  }
   const token = ++match.scheduleToken;
   match.aiTimer = setTimeout(() => {
     if (token !== match.scheduleToken || match.finished) return;
     aiStep(match);
   }, 650);
+}
+
+/** A reconnected owner regains their seat (clears takeover + missing). */
+function clearTakeoverForUser(match: ServerMatch, userId: string): void {
+  const color = (Object.keys(match.seatUserByColor) as PlayerColor[]).find(
+    (c) => match.seatUserByColor[c] === userId,
+  );
+  if (!color) return;
+  const hadTakeover = match.takeover.includes(color);
+  delete match.missingSince[color];
+  if (hadTakeover) {
+    match.takeover = match.takeover.filter((c) => c !== color);
+    broadcastMatch(match, []);
+    persistSoon();
+    scheduleNext(match);
+  }
 }
 
 function aiStep(match: ServerMatch): void {
@@ -264,6 +433,10 @@ function handleIntent(
   if (match.seatUserByColor[current.color] !== userId) {
     return reply({ ok: false, error: 'not-your-turn' });
   }
+  if (match.takeover.includes(current.color)) {
+    return reply({ ok: false, error: 'taken-over' });
+  }
+  delete match.missingSince[current.color];
   try {
     if (kind === 'roll') {
       if (match.state.phase !== 'roll') return reply({ ok: false, error: 'bad-phase' });
@@ -311,6 +484,7 @@ io.on('connection', (socket) => {
     socket.join(`room:${code}`);
     reply({ ok: true, room: publicRoom(room) });
     broadcastRoom(room);
+    persistSoon();
   });
 
   socket.on('room:join', (payload: { code?: string; name?: string; characterId?: string }, ack?: Ack) => {
@@ -320,6 +494,7 @@ io.on('connection', (socket) => {
     const code = normalizeRoomCode(payload?.code ?? '');
     const room = rooms.get(code);
     if (!room) return reply({ ok: false, error: 'invalid' });
+    const wasPresent = room.seats.some((x) => x.userId === userId);
     const joined = joinSeatToRoom(room as OnlineRoom, {
       userId,
       name: payload?.name?.trim() || 'Player',
@@ -335,6 +510,14 @@ io.on('connection', (socket) => {
     socket.join(`room:${code}`);
     reply({ ok: true, room: publicRoom(room) });
     broadcastRoom(room);
+    if (!wasPresent) {
+      pushSystem(room, 'join', payload?.name?.trim() || 'Player');
+    }
+    if (room.matchId) {
+      const match = matches.get(room.matchId);
+      if (match) clearTakeoverForUser(match, userId);
+    }
+    persistSoon();
   });
 
   socket.on('room:ping', (payload: { code?: string }) => {
@@ -357,6 +540,7 @@ io.on('connection', (socket) => {
     });
     ack?.({ ok: true });
     broadcastRoom(room);
+    persistSoon();
   });
 
   socket.on('room:fillBots', (payload: { code?: string; bots?: { name: string; characterId: string }[] }, ack?: Ack) => {
@@ -372,6 +556,7 @@ io.on('connection', (socket) => {
     });
     reply({ ok: true });
     broadcastRoom(room);
+    persistSoon();
   });
 
   socket.on('room:start', (payload: { code?: string }, ack?: Ack) => {
@@ -408,14 +593,18 @@ io.on('connection', (socket) => {
       seatUserByColor,
       aiTimer: null,
       scheduleToken: 0,
+      takeover: [],
+      missingSince: {},
     };
     matches.set(matchId, match);
     room.status = 'playing';
     room.matchId = matchId;
 
     reply({ ok: true, matchId });
+    pushSystem(room, 'start');
     broadcastRoom(room);
     io.to(`room:${room.code}`).emit('match:snapshot', matchPayload(match, []));
+    persistSoon();
     scheduleNext(match);
   });
 
@@ -439,21 +628,71 @@ io.on('connection', (socket) => {
     match.finished = false;
     match.startedAt = Date.now();
     match.processed.clear();
+    match.takeover = [];
+    match.missingSince = {};
     match.version += 1;
     reply({ ok: true });
     io.to(`room:${match.roomCode}`).emit('match:snapshot', matchPayload(match, []));
+    persistSoon();
     scheduleNext(match);
   });
 
   socket.on('match:resync', (payload: { matchId?: string }) => {
     const match = payload?.matchId ? matches.get(payload.matchId) : undefined;
-    if (match) socket.emit('match:snapshot', matchPayload(match, []));
+    if (!match) return;
+    socket.join(`room:${match.roomCode}`);
+    const userId = getUserId(socket);
+    if (userId) clearTakeoverForUser(match, userId);
+    socket.emit('match:snapshot', matchPayload(match, []));
+  });
+
+  socket.on('match:spectate', (payload: { code?: string }, ack?: Ack) => {
+    const reply = (d: unknown) => ack?.(d);
+    const code = normalizeRoomCode(payload?.code ?? '');
+    const room = rooms.get(code);
+    if (!room) return reply({ ok: false, error: 'invalid' });
+    const match = room.matchId ? matches.get(room.matchId) : undefined;
+    if (!room.matchId || !match || room.status !== 'playing') {
+      return reply({ ok: false, error: 'not-playing' });
+    }
+    socket.join(`room:${code}`);
+    reply({ ok: true, matchId: room.matchId });
+    socket.emit('match:snapshot', matchPayload(match, []));
+  });
+
+  socket.on('chat:send', (payload: { code?: string; text?: string; name?: string }) => {
+    const userId = getUserId(socket);
+    const code = normalizeRoomCode(payload?.code ?? '');
+    const room = rooms.get(code);
+    if (!room || !socket.rooms.has(`room:${code}`)) return;
+    const text = String(payload?.text ?? '')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .trim()
+      .slice(0, 280);
+    if (!text) return;
+    const seat = userId ? room.seats.find((x) => x.userId === userId) : undefined;
+    pushChat(room, {
+      id: `c-${Date.now().toString(36)}-${randomInt(0, 1_000_000_000).toString(36)}`,
+      code,
+      userId: userId ?? 'spectator',
+      name: seat?.name ?? (payload?.name?.trim().slice(0, 24) || 'Spectator'),
+      color: seat?.color ?? null,
+      text,
+      ts: Date.now(),
+      kind: 'chat',
+    });
+  });
+
+  socket.on('chat:history', (payload: { code?: string }) => {
+    const code = normalizeRoomCode(payload?.code ?? '');
+    socket.emit('chat:history', chatLog.get(code) ?? []);
   });
 
   socket.on('room:leave', (payload: { code?: string }) => {
     const userId = getUserId(socket);
     const room = payload?.code ? rooms.get(payload.code) : undefined;
     if (!userId || !room) return;
+    const leavingSeat = room.seats.find((x) => x.userId === userId);
     const next = leaveRoomSeat(room as OnlineRoom, userId);
     room.seats = next.seats.map((s) => {
       const prev = room.seats.find((x) => x.userId === s.userId);
@@ -463,9 +702,13 @@ io.on('connection', (socket) => {
     socket.leave(`room:${room.code}`);
     if (room.seats.length === 0 && room.status === 'waiting') {
       rooms.delete(room.code);
+      chatLog.delete(room.code);
+      persistSoon();
       return;
     }
+    if (leavingSeat && !leavingSeat.isBot) pushSystem(room, 'leave', leavingSeat.name);
     broadcastRoom(room);
+    persistSoon();
   });
 
   socket.on('disconnect', () => {
@@ -476,9 +719,21 @@ io.on('connection', (socket) => {
       if (seat && !seat.isBot) {
         seat.connected = false;
         broadcastRoom(room);
+        const match = room.matchId ? matches.get(room.matchId) : undefined;
+        if (match && !match.finished) {
+          if (!match.missingSince[seat.color]) match.missingSince[seat.color] = Date.now();
+          const current = currentPlayer(match.state);
+          if (current.color === seat.color) scheduleNext(match);
+        }
       }
     });
+    persistSoon();
   });
+});
+
+loadPersisted();
+matches.forEach((match) => {
+  if (!match.finished) scheduleNext(match);
 });
 
 const PORT = Number(process.env.PORT ?? 4000);

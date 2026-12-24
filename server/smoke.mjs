@@ -101,6 +101,28 @@ async function main() {
   const wrongFirst = await b.timeout(5000).emitWithAck('match:roll', { matchId, intentId: 'wrong-first' });
   check('wrong-turn roll rejected at match start', wrongFirst.ok === false && wrongFirst.error === 'not-your-turn', JSON.stringify(wrongFirst));
 
+  // --- Phase 3.7D drills: room chat + spectator -----------------------
+  const chatSeen = waitFor(b, 'chat:message', (m) => m.text === 'hello from host', 8000);
+  a.emit('chat:send', { code, text: 'hello from host' });
+  const chatMsg = await chatSeen;
+  check('chat message delivered to room peer', chatMsg.name === 'SmokeHost' && chatMsg.kind === 'chat');
+
+  const histPromise = waitFor(a, 'chat:history', (msgs) => Array.isArray(msgs) && msgs.some((m) => m.text === 'hello from host'), 8000);
+  a.emit('chat:history', { code });
+  await histPromise;
+  check('chat history includes earlier message', true);
+
+  const spectator = connect('smoke-spectator');
+  await waitFor(spectator, 'connect', null, 8000);
+  const specBad = await spectator.timeout(5000).emitWithAck('match:spectate', { code: 'ZZZZZZ' });
+  check('spectate unknown room rejected', specBad.ok === false, JSON.stringify(specBad));
+  const specSnapPromise = waitFor(spectator, 'match:snapshot', (p2) => p2.matchId === matchId, 8000);
+  const specAck = await spectator.timeout(5000).emitWithAck('match:spectate', { code });
+  check('spectate live match accepted', specAck.ok === true && specAck.matchId === matchId, JSON.stringify(specAck));
+  await specSnapPromise;
+  check('spectator received live snapshot', true);
+  spectator.disconnect();
+
   // --- Play loop -------------------------------------------------------
   const clients = {
     a: { socket: a, userId: 'smoke-a', latest: snapshots.a },

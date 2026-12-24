@@ -14,6 +14,8 @@ import {
 } from '../online/rooms';
 import { localRoomTransport, type RoomTransport, type TransportStartOutcome } from '../online/transport';
 import { useOnlineRoom } from '../online/useOnlineRoom';
+import { useRoomChat } from '../online/useRoomChat';
+import { RoomChat } from '../components/RoomChat';
 import { CharacterArt } from '../components/CharacterArt';
 import { Icon } from '../components/Icon';
 import { Badge, GhostButton, GoldButton, Panel, ScreenHeader } from '../components/ui';
@@ -196,6 +198,7 @@ export function RoomLobbyScreen({
   onExitRoom: () => void;
 }) {
   const { room, userId, setReady, leave, fillBots } = useOnlineRoom(transport, code);
+  const chat = useRoomChat(transport, code);
   const startedRef = useRef(false);
   const [startOutcome, setStartOutcome] = useState<TransportStartOutcome | null>(null);
   const [showInvite, setShowInvite] = useState(false);
@@ -378,6 +381,8 @@ export function RoomLobbyScreen({
           );
         })}
       </div>
+
+      <RoomChat t={t} messages={chat.messages} currentUserId={userId} onSend={chat.send} />
 
       {playing && !showVs ? (
         <Panel className="border-gold-400/40 p-5 text-center">

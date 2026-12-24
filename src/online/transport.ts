@@ -1,6 +1,6 @@
 import type { GameEvent, GameState, MatchResult } from '../game/types';
 import type { PlayerColor } from '../lib/types';
-import type { OnlineRoom, RoomStartSeat } from './rooms';
+import type { ChatMessage, OnlineRoom, RoomStartSeat } from './rooms';
 import { roomStartPlan } from './rooms';
 import {
   createLocalRoom,
@@ -11,7 +11,10 @@ import {
   localMarkPlaying,
   localSetReady,
   localTouch,
+  readLocalChat,
   readLocalRoom,
+  sendLocalChat,
+  subscribeLocalChat,
   subscribeLocalRoom,
 } from './localTransport';
 
@@ -79,9 +82,19 @@ export interface RoomTransport {
   sendMove(matchId: string, tokenIndex: number): void;
   restartMatch(matchId: string): void;
   resync(matchId: string): void;
+  /* Phase 3.7D: room chat + spectators. */
+  sendChat(code: string, text: string): void;
+  onChat(cb: (message: ChatMessage) => void): () => void;
+  onChatHistory(cb: (messages: ChatMessage[]) => void): () => void;
+  requestChatHistory(code: string): void;
+  spectate(code: string): Promise<{ ok: true; matchId: string } | { ok: false }>;
 }
 
+export type { ChatMessage };
+
 const noop = (): void => undefined;
+
+const localHistoryListeners = new Set<(messages: ChatMessage[]) => void>();
 
 /** Local (same-device, cross-tab) transport implementation. */
 export const localRoomTransport: RoomTransport = {
@@ -123,6 +136,47 @@ export const localRoomTransport: RoomTransport = {
   sendMove: noop,
   restartMatch: noop,
   resync: noop,
+  sendChat(code, text) {
+    const room = readLocalRoom();
+    const seat = room?.seats.find((x) => x.userId === getSessionUserId());
+    sendLocalChat(code, {
+      id: `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+      code,
+      userId: getSessionUserId(),
+      name: seat?.name ?? 'Player',
+      color: seat?.color ?? null,
+      text: text.trim().slice(0, 280),
+      ts: Date.now(),
+      kind: 'chat',
+    });
+  },
+  onChat(cb) {
+    // Local transport: subscribe to the active room's chat log and
+    // replay any unseen tail (same-tab + cross-tab via storage).
+    const active = readLocalRoom();
+    const code = active?.code ?? '';
+    if (!code) return noop;
+    let seen = readLocalChat(code).length;
+    return subscribeLocalChat(code, () => {
+      const log = readLocalChat(code);
+      if (log.length < seen) seen = 0;
+      for (let i = seen; i < log.length; i += 1) cb(log[i]);
+      seen = log.length;
+    });
+  },
+  onChatHistory(cb) {
+    localHistoryListeners.add(cb);
+    return () => {
+      localHistoryListeners.delete(cb);
+    };
+  },
+  requestChatHistory(code) {
+    const log = readLocalChat(code);
+    localHistoryListeners.forEach((cb) => cb(log));
+  },
+  async spectate() {
+    return { ok: false };
+  },
 };
 
 let resolved: Promise<RoomTransport> | null = null;

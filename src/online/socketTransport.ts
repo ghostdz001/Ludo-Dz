@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import type { OnlineRoom, RoomStartSeat } from './rooms';
+import type { ChatMessage, OnlineRoom, RoomStartSeat } from './rooms';
 import { roomStartPlan } from './rooms';
 import { getSessionUserId } from './localTransport';
 import type {
@@ -42,6 +42,8 @@ let heartbeatTimer: number | null = null;
 
 const roomListeners = new Set<RoomListener>();
 const matchListeners = new Set<MatchListener>();
+const chatListeners = new Set<(m: ChatMessage) => void>();
+const chatHistoryListeners = new Set<(msgs: ChatMessage[]) => void>();
 const snapshots = new Map<string, MatchPayload>();
 const snapshotWaiters = new Map<string, Set<(p: MatchPayload) => void>>();
 
@@ -101,6 +103,12 @@ function ensureSocket(): Socket {
   socket.on('match:snapshot', handleMatchPayload);
   socket.on('match:events', handleMatchPayload);
   socket.on('match:finished', handleMatchPayload);
+  socket.on('chat:message', (msg: ChatMessage) => {
+    if (msg && msg.code) chatListeners.forEach((cb) => cb(msg));
+  });
+  socket.on('chat:history', (msgs: ChatMessage[]) => {
+    if (Array.isArray(msgs)) chatHistoryListeners.forEach((cb) => cb(msgs));
+  });
 
   socket.on('connect', () => {
     if (currentCode && lastJoinInput) {
@@ -250,6 +258,45 @@ const socketRoomTransport: RoomTransport = {
 
   resync(matchId) {
     ensureSocket().emit('match:resync', { matchId });
+  },
+
+  sendChat(code, text) {
+    const trimmed = text.trim().slice(0, 280);
+    if (!trimmed) return;
+    ensureSocket().emit('chat:send', { code, text: trimmed });
+  },
+
+  onChat(cb) {
+    chatListeners.add(cb);
+    return () => {
+      chatListeners.delete(cb);
+    };
+  },
+
+  onChatHistory(cb) {
+    chatHistoryListeners.add(cb);
+    return () => {
+      chatHistoryListeners.delete(cb);
+    };
+  },
+
+  requestChatHistory(code) {
+    ensureSocket().emit('chat:history', { code });
+  },
+
+  async spectate(code) {
+    const s = ensureSocket();
+    try {
+      const ack = (await s.timeout(6000).emitWithAck('match:spectate', { code })) as
+        | { ok: true; matchId: string }
+        | { ok: false; error: string };
+      if (!ack.ok) return { ok: false };
+      lastMatchId = ack.matchId;
+      currentCode = code;
+      return { ok: true, matchId: ack.matchId };
+    } catch {
+      return { ok: false };
+    }
   },
 };
 

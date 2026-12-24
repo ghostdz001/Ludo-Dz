@@ -342,6 +342,16 @@ export default function App() {
     [launchMatch, navigate, roomCode, transport],
   );
 
+  /* Phase 3.7D: spectate a live match by room code (no seat). */
+  const handleSpectate = useCallback(
+    (matchId: string, code: string) => {
+      setRemoteMatch({ matchId, roomCode: code, isHost: false });
+      setMatchId((n) => n + 1);
+      navigate('game');
+    },
+    [navigate],
+  );
+
   /* Phase 3.7C: leave a remote match back to its room lobby (seat kept). */
   const exitRemoteMatch = useCallback(() => {
     setRemoteMatch(null);
@@ -485,6 +495,7 @@ export default function App() {
             initialCode={pendingJoinCode}
             transport={transport ?? localRoomTransport}
             onRoomReady={enterRoom}
+            onSpectate={handleSpectate}
             onBack={() => navigate('home')}
           />
         )}
@@ -507,6 +518,7 @@ export default function App() {
               initialCode={pendingJoinCode}
               transport={transport ?? localRoomTransport}
               onRoomReady={enterRoom}
+              onSpectate={handleSpectate}
               onBack={() => navigate('home')}
             />
           ))}

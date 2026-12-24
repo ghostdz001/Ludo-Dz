@@ -75,6 +75,11 @@ function makeFakeTransport(initial: MatchPayload) {
       sent.push({ kind: 'restart', args: [matchId] });
     },
     resync: () => undefined,
+    sendChat: () => undefined,
+    onChat: () => () => undefined,
+    onChatHistory: () => () => undefined,
+    requestChatHistory: () => undefined,
+    spectate: async () => ({ ok: true as const, matchId: 'match-37c' }),
   };
   return {
     transport,
