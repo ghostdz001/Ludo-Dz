@@ -70,7 +70,7 @@ export function Badge({ children, tone = 'gold' }: { children: ReactNode; tone?:
     muted: 'bg-cream-100/10 text-cream-200/80 border-cream-100/20',
   } as const;
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold', tones[tone])}>
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-extrabold', tones[tone])}>
       {children}
     </span>
   );
