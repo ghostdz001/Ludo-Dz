@@ -31,11 +31,21 @@ try {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Phase 3.7L: per-player online season totals. */
+export interface ScoreEntry {
+  name: string;
+  points: number;
+  wins: number;
+  games: number;
+  updatedAt: number;
+}
+
 export interface PersistedData {
   matchCounter: number;
   rooms: unknown[];
   matches: unknown[];
   tokens: Record<string, string>;
+  scores: Record<string, ScoreEntry>;
 }
 
 export type StoreBackend = 'supabase' | 'file';
@@ -64,7 +74,7 @@ function normalize(raw: unknown): PersistedData | null {
   const data = raw as Partial<PersistedData>;
   const rooms = Array.isArray(data.rooms) ? data.rooms : [];
   const matches = Array.isArray(data.matches) ? data.matches : [];
-  if (rooms.length === 0 && matches.length === 0 && !data.matchCounter) return null;
+  if (rooms.length === 0 && matches.length === 0 && !data.matchCounter && !data.scores) return null;
   return {
     matchCounter: Number(data.matchCounter ?? 0),
     rooms,
@@ -72,6 +82,10 @@ function normalize(raw: unknown): PersistedData | null {
     tokens:
       data.tokens && typeof data.tokens === 'object' && !Array.isArray(data.tokens)
         ? (data.tokens as Record<string, string>)
+        : {},
+    scores:
+      data.scores && typeof data.scores === 'object' && !Array.isArray(data.scores)
+        ? (data.scores as Record<string, ScoreEntry>)
         : {},
   };
 }

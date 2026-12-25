@@ -81,6 +81,8 @@ function makeFakeTransport(history: ChatMessage[] = []) {
     },
     spectate: async () => ({ ok: true as const, matchId: 'match-37d' }),
     setTournament: () => undefined,
+    getScores: async () => ({ me: null, top: [] }),
+    onScoresUpdated: () => () => undefined,
   };
   return {
     transport,

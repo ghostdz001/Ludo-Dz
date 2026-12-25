@@ -3,7 +3,7 @@ import type { Translations } from '../i18n/translations';
 import { localRoomTransport, type RoomTransport } from '../online/transport';
 import { normalizeRoomCode } from '../online/rooms';
 import { Icon } from '../components/Icon';
-import { Badge, GoldButton, Panel, ScreenHeader } from '../components/ui';
+import { Badge, GhostButton, GoldButton, Panel, ScreenHeader } from '../components/ui';
 import { cn } from '../lib/cn';
 
 /**
@@ -21,6 +21,7 @@ export function OnlineScreen({
   transport = localRoomTransport,
   onRoomReady,
   onSpectate,
+  onOpenLeaderboard,
   onBack,
 }: {
   t: Translations;
@@ -33,6 +34,8 @@ export function OnlineScreen({
   onRoomReady: (code: string) => void;
   /** Phase 3.7D: spectate a live match by room code. */
   onSpectate?: (matchId: string, code: string) => void;
+  /** Phase 3.7L: open the online leaderboard. */
+  onOpenLeaderboard?: () => void;
   onBack: () => void;
 }) {
   const [targetPlayers, setTargetPlayers] = useState<2 | 3 | 4>(4);
@@ -116,6 +119,15 @@ export function OnlineScreen({
           </>
         )}
       </p>
+
+      {onOpenLeaderboard ? (
+        <div className="flex">
+          <GhostButton onClick={onOpenLeaderboard} className="px-4! py-2.5! text-sm!">
+            <Icon name="trophy" className="h-4 w-4 text-gold-400" />
+            {t.leaderboardTitle}
+          </GhostButton>
+        </div>
+      ) : null}
 
       {/* -------- Create a private room -------- */}
       <Panel className="animate-fade-up p-6 sm:p-7">

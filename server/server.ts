@@ -33,6 +33,7 @@ import {
   applyMove,
   advanceTurn,
   legalMoves,
+  finishedCount,
   rollDice,
   currentPlayer,
 } from '../src/game/engine.ts';
@@ -53,7 +54,7 @@ import {
   type OnlineSeat,
   type RoomStartSeat,
 } from '../src/online/rooms.ts';
-import { loadState, saveState, storeBackend, type PersistedData } from './store.ts';
+import { loadState, saveState, storeBackend, type PersistedData, type ScoreEntry } from './store.ts';
 import type {
   ApplyResult,
   GameEvent,
@@ -136,6 +137,26 @@ let matchCounter = 0;
  *  presented on later connections, so knowing a userId alone no longer
  *  allows impersonation. (Real accounts/OAuth remain future work.) */
 const userTokens = new Map<string, string>();
+const scores = new Map<string, ScoreEntry>();
+
+/** Phase 3.7L: leaderboard rows, best first (points, then wins, then name). */
+function topScores(limit = 20): Array<ScoreEntry & { userId: string }> {
+  return [...scores.entries()]
+    .map(([userId, e]) => ({ userId, ...e }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+function awardScore(userId: string, name: string, pts: number, isWin: boolean): void {
+  const prev = scores.get(userId) ?? { name, points: 0, wins: 0, games: 0, updatedAt: 0 };
+  scores.set(userId, {
+    name: name || prev.name,
+    points: prev.points + Math.max(0, Math.floor(pts)),
+    wins: prev.wins + (isWin ? 1 : 0),
+    games: prev.games + 1,
+    updatedAt: Date.now(),
+  });
+}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -232,6 +253,7 @@ function snapshotState(): PersistedData {
       aiTimer: null,
     })),
     tokens: Object.fromEntries(userTokens),
+    scores: Object.fromEntries(scores),
   };
 }
 
@@ -250,6 +272,16 @@ async function loadPersisted(): Promise<void> {
     if (!data) return;
     for (const [userId, hash] of Object.entries(data.tokens ?? {})) {
       if (typeof hash === 'string') userTokens.set(userId, hash);
+    }
+    for (const [userId, entry] of Object.entries(data.scores ?? {})) {
+      const e = entry as Partial<ScoreEntry>;
+      scores.set(userId, {
+        name: typeof e.name === 'string' && e.name ? e.name : userId,
+        points: Math.max(0, Math.floor(Number(e.points) || 0)),
+        wins: Math.max(0, Math.floor(Number(e.wins) || 0)),
+        games: Math.max(0, Math.floor(Number(e.games) || 0)),
+        updatedAt: Number(e.updatedAt) || Date.now(),
+      });
     }
     matchCounter = Number(data.matchCounter ?? 0);
     for (const room of data.rooms as ServerRoom[]) {
@@ -355,13 +387,14 @@ function broadcastRoom(room: ServerRoom): void {
 function matchPayload(
   match: ServerMatch,
   events: GameEvent[],
-  extra?: { nextMatchId?: string; champion?: PlayerColor | null },
+  extra?: { nextMatchId?: string; champion?: PlayerColor | null; pointsByColor?: Partial<Record<PlayerColor, number>> | null },
 ) {
   return {
     matchId: match.id,
     leg: match.leg ?? null,
     nextMatchId: extra?.nextMatchId ?? null,
     champion: extra?.champion ?? null,
+    pointsByColor: extra?.pointsByColor ?? null,
     version: match.version,
     state: match.state,
     events,
@@ -519,10 +552,29 @@ function commitTransition(match: ServerMatch, result: ApplyResult): void {
       }
     }
 
+    // Phase 3.7L: online scoring — same formula as local points
+    // (captures×15 + finished tokens×25 + win bonus 100), plus a
+    // +50 champion bonus on a tournament final. Every human seat
+    // scores; season totals persist with the snapshot below.
+    const pointsByColor: Partial<Record<PlayerColor, number>> = {};
+    for (const input of match.inputs) {
+      const uid = match.seatUserByColor[input.color];
+      if (!uid) continue;
+      const p = match.state.players.find((x) => x.color === input.color);
+      if (!p) continue;
+      const isWin = input.color === winnerColor;
+      let pts = p.captures * 15 + finishedCount(p) * 25 + (isWin ? 100 : 0);
+      if (match.leg === 'final' && isWin) pts += 50;
+      pointsByColor[input.color] = pts;
+      awardScore(uid, input.name, pts, isWin);
+    }
+    io.emit('scores:updated', { top: topScores() });
+
     io.to(`room:${match.roomCode}`).emit('match:finished', {
       ...matchPayload(match, [...events, { type: 'winner', color: winnerColor }], {
         nextMatchId: nextMatch?.id,
         champion,
+        pointsByColor,
       }),
       result,
     });
@@ -862,6 +914,21 @@ io.on('connection', (socket) => {
     reply({ ok: true });
     broadcastRoom(room);
     persistSoon();
+  });
+
+  /* Phase 3.7L: online points + leaderboard snapshot. */
+  safeOn(socket, 'scores:list', (_payload: unknown, ack?: Ack) => {
+    const userId = getUserId(socket);
+    const top = topScores();
+    let me: (ScoreEntry & { userId: string; rank: number }) | null = null;
+    if (userId) {
+      const entry = scores.get(userId);
+      if (entry) {
+        const rank = topScores(100000).findIndex((e) => e.userId === userId) + 1;
+        me = { userId, ...entry, rank: rank > 0 ? rank : top.length + 1 };
+      }
+    }
+    ack?.({ ok: true, me, top });
   });
 
   safeOn(socket, 'match:roll', (payload: { matchId?: string; intentId?: string }, ack?: Ack) => {

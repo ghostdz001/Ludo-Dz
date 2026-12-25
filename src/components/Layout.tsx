@@ -19,6 +19,7 @@ function navItems(t: Translations): NavItem[] {
     { id: 'characters', label: t.navCharacters, icon: 'sparkles' },
     { id: 'howto', label: t.navHowto, icon: 'book' },
     { id: 'profile', label: t.navProfile, icon: 'user' },
+    { id: 'leaderboard', label: t.navLeaderboard, icon: 'trophy' },
     { id: 'settings', label: t.navSettings, icon: 'gear' },
   ];
 }

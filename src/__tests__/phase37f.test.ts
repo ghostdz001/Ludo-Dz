@@ -41,6 +41,7 @@ const SAMPLE = {
   rooms: [{ code: 'ABC123', seats: [] }],
   matches: [{ id: 'm-ABC123-1', version: 4 }],
   tokens: { 'user-1': 'hash-abc' },
+  scores: {},
 };
 
 describe('Phase 3.7F — store backend selection', () => {

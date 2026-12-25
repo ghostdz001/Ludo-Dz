@@ -47,6 +47,7 @@ import {
   type LadderStageDef,
 } from './lib/ladder';
 import { LadderScreen } from './screens/LadderScreen';
+import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { OnlineScreen } from './screens/OnlineScreen';
 import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
 import { RemoteGameScreen } from './screens/RemoteGameScreen';
@@ -73,7 +74,7 @@ import {
   type SelectionState,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room', 'leaderboard'];
 
 /** Phase 3.7B: shared invite links arrive as #/join/CODE. */
 function parseJoinCode(hash: string): string | null {
@@ -511,6 +512,14 @@ export default function App() {
             onBack={() => navigate('modes')}
           />
         )}
+        {screen === 'leaderboard' && (
+          <LeaderboardScreen
+            t={t}
+            transport={transport ?? localRoomTransport}
+            onBack={() => navigate('home')}
+            onPlayOnline={() => navigate('online')}
+          />
+        )}
         {screen === 'online' && (
           <OnlineScreen
             t={t}
@@ -520,6 +529,7 @@ export default function App() {
             transport={transport ?? localRoomTransport}
             onRoomReady={enterRoom}
             onSpectate={handleSpectate}
+            onOpenLeaderboard={() => navigate('leaderboard')}
             onBack={() => navigate('home')}
           />
         )}

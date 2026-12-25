@@ -313,6 +313,26 @@ export function RoomLobbyScreen({
     }
   }, [transport, room, onStartMatch]);
 
+  /* Phase 3.7L: my online season points (live-updating chip). */
+  const [myScore, setMyScore] = useState<{ points: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void transport
+        .getScores()
+        .then((s) => {
+          if (alive) setMyScore(s.me ? { points: s.me.points } : null);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const off = transport.onScoresUpdated(() => refresh());
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [transport]);
+
   if (!room) {
     return (
       <div className="mx-auto max-w-2xl space-y-6">
@@ -338,6 +358,7 @@ export function RoomLobbyScreen({
   const amHost = isRoomHost(room, userId, now);
   const ownSeat = room.seats.find((s) => s.userId === userId);
   const readyToStart = canStartRoom(room);
+
   const playing = room.status === 'playing';
 
   return (
@@ -374,6 +395,14 @@ export function RoomLobbyScreen({
             <Badge tone="gold">{t.onlineDemoBadge}</Badge>
           )}
         </p>
+        {myScore ? (
+          <div className="mt-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-night-950/45 px-3 py-1 text-sm font-black text-amber-200">
+              <Icon name="trophy" className="h-4 w-4" />
+              {t.myPointsLabel}: <span className="dz-ltr">{myScore.points.toLocaleString()}</span>
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Host medallion */}

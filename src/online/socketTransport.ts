@@ -4,6 +4,8 @@ import { roomStartPlan } from './rooms';
 import { getSessionUserId } from './localTransport';
 import type {
   MatchPayload,
+  ScoreEntry,
+  ScoresPayload,
   RoomTransport,
   TransportJoinResult,
   TransportStartOutcome,
@@ -320,6 +322,24 @@ const socketRoomTransport: RoomTransport = {
       .timeout(4000)
       .emitWithAck('room:tournament', { code, enabled })
       .catch(() => undefined);
+  },
+
+  async getScores() {
+    try {
+      const ack = (await ensureSocket().timeout(4000).emitWithAck('scores:list', {})) as ScoresPayload;
+      return { me: ack?.me ?? null, top: ack?.top ?? [] };
+    } catch {
+      return { me: null, top: [] };
+    }
+  },
+
+  onScoresUpdated(cb) {
+    const s = ensureSocket();
+    const handler = (p: { top?: ScoreEntry[] }) => cb(p?.top ?? []);
+    s.on('scores:updated', handler);
+    return () => {
+      s.off('scores:updated', handler);
+    };
   },
 
   async spectate(code) {

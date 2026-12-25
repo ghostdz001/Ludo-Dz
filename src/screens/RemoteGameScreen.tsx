@@ -371,6 +371,12 @@ export function RemoteGameScreen({
             </p>
           ) : null}
 
+          {myColor && payload?.pointsByColor?.[myColor] ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-3.5 py-1.5 text-sm font-black text-night-900 shadow-dz-pop">
+              <Icon name="trophy" className="h-4 w-4" />
+              +{payload.pointsByColor[myColor]} {t.pointsLabel}
+            </p>
+          ) : null}
           <div className="mt-6 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50">

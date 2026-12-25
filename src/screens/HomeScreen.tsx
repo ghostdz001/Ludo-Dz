@@ -134,6 +134,10 @@ export function HomeScreen({
             <Icon name="book" className="h-5 w-5 text-gold-400" />
             {t.heroCtaRules}
           </GhostButton>
+          <GhostButton onClick={() => onNavigate('leaderboard')} className="flex-1 py-3.5!">
+            <Icon name="trophy" className="h-5 w-5 text-gold-400" />
+            {t.navLeaderboard}
+          </GhostButton>
           <InstallAppButton t={t} className="flex-1 py-3.5!" />
         </div>
       </section>
