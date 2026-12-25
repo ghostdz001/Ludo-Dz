@@ -109,12 +109,12 @@ export function LadderScreen({
               </div>
               </div>
               {isLocked ? null : isCleared ? (
-                <GhostButton className="w-full shrink-0 px-3 py-2.5 text-sm min-[480px]:w-auto" onClick={() => onStartStage(i)}>
+                <GhostButton className="shrink-0 self-start px-3 py-2.5 text-sm min-[480px]:self-center" onClick={() => onStartStage(i)}>
                   <Icon name="play" className="h-4 w-4" filled />
                   {t.ladderReplay}
                 </GhostButton>
               ) : (
-                <GoldButton className="w-full shrink-0 px-4 py-2.5 text-sm min-[480px]:w-auto" onClick={() => onStartStage(i)}>
+                <GoldButton className="shrink-0 self-start px-4 py-2.5 text-sm min-[480px]:self-center" onClick={() => onStartStage(i)}>
                   <Icon name="play" className="h-4 w-4" filled />
                   {t.ladderPlay}
                 </GoldButton>

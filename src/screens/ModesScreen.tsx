@@ -60,13 +60,13 @@ export function ModesScreen({
               </div>
               <p className="leading-relaxed text-cream-200/80">{mode.desc}</p>
               {mode.available && mode.target ? (
-                <GoldButton onClick={() => onNavigate(mode.target!)} className="w-full sm:w-auto sm:self-end">
+                <GoldButton onClick={() => onNavigate(mode.target!)} className="self-start">
                   <Icon name="users" className="h-5 w-5" />
                   {mode.id === 'ladder' ? t.ladderOpen : mode.id === 'online' ? t.onlineOpen : t.openSetup}
                 </GoldButton>
               ) : (
                 <span
-                  className="inline-flex w-full shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-cream-100/15 bg-night-800 px-5 py-3 text-sm font-bold text-cream-200/50 sm:w-auto sm:self-end"
+                  className="inline-flex shrink-0 self-start cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-cream-100/15 bg-night-800 px-5 py-3 text-sm font-bold text-cream-200/50"
                   aria-disabled="true"
                 >
                   <Icon name="lock" className="h-4 w-4" />
