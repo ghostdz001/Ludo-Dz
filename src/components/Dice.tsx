@@ -22,6 +22,31 @@ const POS: Record<string, string> = {
 };
 
 /**
+ * Phase 3.7N: true 3D cube — the value brought to the front by these
+ * cube orientations (deg). Adjacent faces: 1 front / 6 back, 3 right /
+ * 4 left, 5 top / 2 bottom (opposites sum to 7, like a real die).
+ */
+const ORIENT: Record<number, { x: number; y: number }> = {
+  1: { x: 0, y: 0 },
+  2: { x: 90, y: 0 },
+  3: { x: 0, y: -90 },
+  4: { x: 0, y: 90 },
+  5: { x: -90, y: 0 },
+  6: { x: 0, y: 180 },
+};
+
+/** Physical face placement for each value (translateZ = half the die). */
+const FACE_TRANSFORMS: Record<number, string> = {
+  1: 'translateZ(var(--dice-half))',
+  6: 'rotateY(180deg) translateZ(var(--dice-half))',
+  3: 'rotateY(90deg) translateZ(var(--dice-half))',
+  4: 'rotateY(-90deg) translateZ(var(--dice-half))',
+  5: 'rotateX(90deg) translateZ(var(--dice-half))',
+  2: 'rotateX(-90deg) translateZ(var(--dice-half))',
+};
+const FACE_VALUES = [1, 6, 3, 4, 5, 2];
+
+/**
  * Minimum pointer travel (CSS px) that counts as a deliberate
  * drag/flick of the dice (Phase 3.5A.1, kept in 3.5A.2). Shorter
  * touches are accidental: they never roll (they only wiggle the dice).
@@ -87,7 +112,6 @@ export function Dice({
   onClick?: () => void;
   className?: string;
 }) {
-  const shown = value ?? 6;
   const interactive = !!onClick && !disabled && !rolling;
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const lastRef = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -100,6 +124,14 @@ export function Dice({
   const [wiggle, setWiggle] = useState(false);
   /** Random near-centre resting offset (percent of dice size). */
   const [rest, setRest] = useState({ x: 0, y: 0 });
+  /* Phase 3.7N: cumulative cube orientation (deg); grows with spins and
+     is re-based to the nearest equivalent of the shown face on landing. */
+  const [cube, setCube] = useState(() => ORIENT[value ?? 6] ?? ORIENT[6]);
+  const [reducedMotion] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
   const wasRollingRef = useRef(false);
 
   /* Every roll (drag, keyboard or AI) lands at a fresh near-centre spot. */
@@ -121,6 +153,33 @@ export function Dice({
     }
     wasRollingRef.current = rolling;
   }, [rolling, value, soundEnabled, playRollSound]);
+
+  /* Phase 3.7N: while rolling, keep adding full turns (plus random
+     quarter turns) so the cube tumbles continuously; the landing
+     effect below then rotates it to the true face. */
+  useEffect(() => {
+    if (!rolling || reducedMotion) return;
+    const spins = [360, 450, 540, 630, 720];
+    const id = window.setInterval(() => {
+      setCube((p) => ({
+        x: p.x + spins[Math.floor(Math.random() * spins.length)],
+        y: p.y + spins[Math.floor(Math.random() * spins.length)],
+      }));
+    }, 110);
+    return () => window.clearInterval(id);
+  }, [rolling, reducedMotion]);
+
+  /* Phase 3.7N: when idle, settle on the shown face — nearest
+     equivalent angle to the current cumulative spin (short hop). */
+  useEffect(() => {
+    if (rolling) return;
+    const o = ORIENT[value ?? 6] ?? ORIENT[6];
+    setCube((p) => {
+      const nx = o.x + 360 * Math.round((p.x - o.x) / 360);
+      const ny = o.y + 360 * Math.round((p.y - o.y) / 360);
+      return nx === p.x && ny === p.y ? p : { x: nx, y: ny };
+    });
+  }, [rolling, value]);
 
   useEffect(() => () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -284,32 +343,53 @@ export function Dice({
             : 'transform 480ms cubic-bezier(.2, 1.4, .36, 1)',
       }}
     >
-      {/* Face (tumbles independently while the engine rolls) */}
+      {/* Phase 3.7N: real 3D cube — six physical faces inside a
+          perspective scene; the cube tumbles by accumulated turns
+          while rolling and lands on the true face (see ORIENT). */}
       <div
         aria-hidden="true"
-        className={cn(
-          'ludo-dice-face absolute inset-0 rounded-[1.6rem]',
-          rolling && 'ludo-dice-rolling',
-          !rolling && wiggle && 'ludo-dice-wiggle',
-        )}
-        style={{
-          background: 'var(--theme-dice-bg, #FFFDF6)',
-          boxShadow:
-            'inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -6px 10px rgba(0,0,0,0.18), inset -4px 0 8px rgba(0,0,0,0.08), 0 12px 24px rgba(0,0,0,0.45)',
-        }}
+        className={cn('ludo-dice-scene absolute inset-0', !rolling && wiggle && 'ludo-dice-wiggle')}
       >
-        {/* Glossy 3D face shading */}
-        <span className="pointer-events-none absolute inset-0 rounded-[1.6rem] bg-gradient-to-br from-white/45 via-transparent to-black/15" />
-        {(PIPS[shown] ?? PIPS[6]).map((pos) => (
-          <span
-            key={pos}
-            className={cn('pointer-events-none absolute h-[19%] w-[19%] rounded-full', POS[pos])}
-            style={{
-              background: 'var(--theme-dice-dot, #D21034)',
-              boxShadow: 'inset 0 2px 3px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.5)',
-            }}
-          />
-        ))}
+        <span className="ludo-dice-shadow" />
+        <div
+          className={cn('ludo-dice-cube absolute inset-0', rolling && 'ludo-dice-rolling')}
+          style={{
+            transform: `rotateX(${cube.x}deg) rotateY(${cube.y}deg)`,
+            transition: reducedMotion
+              ? 'none'
+              : rolling
+                ? 'transform 185ms linear'
+                : 'transform 300ms cubic-bezier(.22,.9,.3,1.05)',
+            background: 'var(--theme-dice-bg, #FFFDF6)',
+            borderRadius: '22%',
+          }}
+        >
+          {FACE_VALUES.map((v) => (
+            <div
+              key={v}
+              className="ludo-dice-face absolute inset-0 overflow-hidden rounded-[1.6rem]"
+              style={{
+                transform: FACE_TRANSFORMS[v],
+                background: 'var(--theme-dice-bg, #FFFDF6)',
+                boxShadow:
+                  'inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -6px 10px rgba(0,0,0,0.18), inset -4px 0 8px rgba(0,0,0,0.08)',
+              }}
+            >
+              {/* Glossy face shading */}
+              <span className="pointer-events-none absolute inset-0 rounded-[1.6rem] bg-gradient-to-br from-white/45 via-transparent to-black/15" />
+              {(PIPS[v] ?? PIPS[6]).map((pos) => (
+                <span
+                  key={pos}
+                  className={cn('pointer-events-none absolute h-[19%] w-[19%] rounded-full', POS[pos])}
+                  style={{
+                    background: 'var(--theme-dice-dot, #D21034)',
+                    boxShadow: 'inset 0 2px 3px rgba(0,0,0,0.35), 0 1px 0 rgba(255,255,255,0.5)',
+                  }}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

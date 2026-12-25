@@ -160,9 +160,17 @@ describe('Phase 3.5A.2 dice follows the pointer', () => {
     );
     const el = getByRole('button');
 
-    // face shows the engine value's pips (5 pips + 1 gloss layer)
-    const face = el.querySelector('.ludo-dice-face');
-    expect(face?.querySelectorAll(':scope > span')).toHaveLength(6);
+    // Phase 3.7N: real cube — six physical faces; value 5 faces front
+    // (cube rotateX(-90deg)) and its face carries 5 pips + 1 gloss layer.
+    const faces = el.querySelectorAll('.ludo-dice-face');
+    expect(faces).toHaveLength(6);
+    expect((el.querySelector('.ludo-dice-cube') as HTMLElement).style.transform).toContain(
+      'rotateX(-90deg)',
+    );
+    const fiveFace = [...faces].find((f) =>
+      (f as HTMLElement).style.transform.includes('rotateX(90deg) translateZ'),
+    );
+    expect(fiveFace?.querySelectorAll(':scope > span')).toHaveLength(6);
 
     pe(el, 'pointerdown', 100, 100);
     pe(el, 'pointermove', 150, 112);
@@ -196,13 +204,32 @@ describe('Phase 3.5A.2 dice follows the pointer', () => {
     pe(el, 'pointerdown', 100, 100);
     pe(el, 'pointerup', 104, 102);
     expect(onClick).not.toHaveBeenCalled();
-    expect(el.querySelector('.ludo-dice-face')?.classList.contains('ludo-dice-wiggle')).toBe(true);
+    expect(el.querySelector('.ludo-dice-scene')?.classList.contains('ludo-dice-wiggle')).toBe(true);
 
     // roll starts -> dice moves to its new random near-centre resting spot
     rerender(<Dice value={3} rolling label={ar.diceLabel} hint={ar.diceDragHint} onClick={onClick} />);
     await waitFor(() => expect(el.style.transform).toContain('translate(21%, -21%)'));
-    expect(el.querySelector('.ludo-dice-face')?.classList.contains('ludo-dice-rolling')).toBe(true);
+    expect(el.querySelector('.ludo-dice-cube')?.classList.contains('ludo-dice-rolling')).toBe(true);
     spy.mockRestore();
+  });
+
+  it('cube orients every value to the front (3.7N)', () => {
+    const expected: Record<number, string> = {
+      1: 'rotateX(0deg) rotateY(0deg)',
+      2: 'rotateX(90deg) rotateY(0deg)',
+      3: 'rotateX(0deg) rotateY(-90deg)',
+      4: 'rotateX(0deg) rotateY(90deg)',
+      5: 'rotateX(-90deg) rotateY(0deg)',
+      6: 'rotateX(0deg) rotateY(180deg)',
+    };
+    for (const [v, tf] of Object.entries(expected)) {
+      const { unmount } = render(
+        <Dice value={Number(v)} label={ar.diceLabel} onClick={() => undefined} />,
+      );
+      const cube = document.querySelector('.ludo-dice-cube') as HTMLElement;
+      expect(cube.style.transform).toBe(tf);
+      unmount();
+    }
   });
 
   it('tilt reverses sign when dragging the opposite way', () => {

@@ -407,29 +407,39 @@ body.ludo-locked {
   max-width: 62px;
   z-index: 20;
   pointer-events: none;
+  /* Phase 3.7N: container units let the cube use translateZ(50cqw). */
+  container-type: inline-size;
 }
 .ludo-board-dice-center .ludo-dice {
   pointer-events: auto;
   width: 100% !important;
   height: auto !important;
   aspect-ratio: 1;
+  --dice-half: 50cqw;
 }
 .ludo-board-dice-center .ludo-dice-face { border-radius: 22%; }
 .ludo-board-dice-center .ludo-dice-face > span:first-child { border-radius: 22%; }
 .ludo-dice:focus-visible { outline: 3px solid #FFC857; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .ludo-dice-face { animation: none !important; }
+  .ludo-dice-scene, .ludo-dice-face { animation: none !important; }
 }
 
-/* Dice must visibly MOVE: fast tumble while rolling + tap wiggle */
-.ludo-dice { perspective: 700px; }
-.ludo-dice-rolling { animation: ludo-dice-tumble 650ms cubic-bezier(.25,.7,.3,1); }
-@keyframes ludo-dice-tumble {
-  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1); }
-  25% { transform: rotateX(190deg) rotateY(130deg) rotateZ(120deg) translateY(-14%) scale(1.16); }
-  50% { transform: rotateX(370deg) rotateY(250deg) rotateZ(210deg) translateY(3%) scale(.95); }
-  75% { transform: rotateX(550deg) rotateY(320deg) rotateZ(290deg) translateY(-6%) scale(1.05); }
-  100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(360deg) translateY(0) scale(1); }
+/* Phase 3.7N — true 3D cube: perspective scene + preserve-3d cube.
+   The tumble is driven by accumulated rotateX/rotateY turns in Dice.tsx;
+   .ludo-dice-rolling is now only a state marker (no keyframe snap). */
+.ludo-dice { --dice-half: 28px; }
+@media (min-width: 640px) { .ludo-dice { --dice-half: 32px; } }
+.ludo-dice-scene { perspective: 700px; }
+.ludo-dice-cube { transform-style: preserve-3d; will-change: transform; }
+.ludo-dice-face { backface-visibility: hidden; }
+.ludo-dice-shadow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -4%;
+  height: 20%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 68%);
 }
 .ludo-dice-wiggle { animation: ludo-dice-wiggle 300ms ease-in-out; }
 @keyframes ludo-dice-wiggle {
