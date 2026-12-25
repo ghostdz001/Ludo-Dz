@@ -4,7 +4,7 @@ import type { GameSpeed, Lang, PlayerColor } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
-import { finishedCount, legalMoves } from '../game/engine';
+import { finishedCount } from '../game/engine';
 import { useLudoGame } from '../game/useLudoGame';
 import { useWakeLock } from '../lib/wakeLock';
 import { WinConfetti } from '../components/WinConfetti';
@@ -141,8 +141,6 @@ export function GameScreen({
   useWakeLock(game.state.phase !== 'finished');
 
   const { state, current } = game;
-  const moves = legalMoves(state);
-  const noMoves = state.phase === 'move' && moves.length === 0;
   const winner = result ? state.players.find((p) => p.color === result.winnerColor) : null;
   const winnerChar = winner ? getCharacterById(winner.characterId ?? 'fares-alger') : null;
 
@@ -225,9 +223,7 @@ export function GameScreen({
       ? `${t.aiThinking} ${current.name}`
       : state.phase === 'roll'
         ? t.yourTurn
-        : noMoves
-          ? t.msgNoMoves
-          : t.tapTokenToMove;
+        : t.tapTokenToMove;
 
   const doRestart = () => {
     setConfirmRestart(false);
@@ -351,7 +347,19 @@ export function GameScreen({
         </Panel>
       ) : (
         /* ---------------- Board + sidebar ---------------- */
-        <div className="ludo-game-grid relative z-10">
+        <>
+        <div className="relative z-10 flex flex-col items-center gap-1.5">
+          <div role="status" className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/12 bg-night-900/75 px-3.5 py-1.5 text-[13px] font-extrabold text-cream-100 shadow-lg backdrop-blur-sm">
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PLAYER_HEX[current.color].main }} />
+            <span className="truncate">{statusText}</span>
+          </div>
+          {game.messageKey && game.messageKey !== 'msgNoMoves' ? (
+            <div className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-extrabold text-gold-300">
+              {t[game.messageKey]}
+            </div>
+          ) : null}
+        </div>
+        <div className="ludo-game-grid ludo-game-grid-single relative z-10">
           <Panel className="ludo-board-cell p-3 sm:p-5">
             <div className="ludo-board-stage">
             <div className="ludo-board-fit ludo-board-main">
@@ -407,24 +415,8 @@ export function GameScreen({
             </div>
           </Panel>
 
-          <div className="ludo-sidebar-scroll space-y-4">
-            <Panel className="p-5">
-              <p className="font-black text-cream-50">{statusText}</p>
-              {game.messageKey ? (
-                <p className="mt-2 rounded-xl bg-gold-400/12 px-3 py-2 text-sm font-extrabold text-gold-400" role="status">
-                  {t[game.messageKey]}
-                </p>
-              ) : null}
-              <p className="mt-3 text-sm font-bold text-cream-200/80">
-                {t.diceLabel}:{' '}
-                <span className="dz-ltr font-black text-gold-300">{game.displayDice ?? '—'}</span>
-              </p>
-              <p className="mt-1 text-xs font-semibold leading-relaxed text-cream-200/55">
-                {t.diceDragHint}
-              </p>
-            </Panel>
-          </div>
         </div>
+        </>
       )}
 
       {/* ---------------- Pause menu ---------------- */}

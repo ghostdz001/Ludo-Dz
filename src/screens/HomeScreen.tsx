@@ -15,19 +15,22 @@ import { cn } from '../lib/cn';
 /** Purely decorative die shown in the hero (not a game control). */
 function HeroDice({ className }: { className?: string }) {
   const dots = [
-    'top-3 start-3', 'top-3 end-3', 'top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2',
-    'bottom-3 start-3', 'bottom-3 end-3',
+    'top-[16%] start-[16%]',
+    'top-[16%] end-[16%]',
+    'top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2',
+    'bottom-[16%] start-[16%]',
+    'bottom-[16%] end-[16%]',
   ];
   return (
     <div
-      className={cn('animate-dice-tumble relative rounded-[1.4rem] shadow-dz-glow', className)}
+      className={cn('animate-dice-tumble relative rounded-[22%] shadow-dz-glow', className)}
       style={{ background: 'var(--theme-dice-bg, #FFFDF6)' }}
       aria-hidden="true"
     >
       {dots.map((pos) => (
         <span
           key={pos}
-          className={`absolute h-3.5 w-3.5 rounded-full shadow-inner ${pos}`}
+          className={`absolute h-[19%] w-[19%] rounded-full shadow-inner ${pos}`}
           style={{ background: 'var(--theme-dice-dot, #D21034)' }}
         />
       ))}
@@ -35,6 +38,12 @@ function HeroDice({ className }: { className?: string }) {
   );
 }
 
+/**
+ * App-style home screen (Phase 3.7I redesign): one focused column —
+ * big logo, giant PLAY, online entry with the tournament badge, mode
+ * menu rows, then board preview / character / features below. All
+ * previous destinations and texts are preserved.
+ */
 export function HomeScreen({
   t,
   lang = 'ar',
@@ -59,183 +68,213 @@ export function HomeScreen({
   const chipIcons = ['users', 'sparkles', 'globe'] as const;
 
   return (
-    <div className="space-y-10">
-      {/* ---------------- Hero ---------------- */}
-      <section className="animate-fade-up grid items-center gap-8 lg:grid-cols-2">
-        <div>
-          <Badge tone="gold">
-            <Icon name="sparkles" className="h-3.5 w-3.5" />
-            {t.heroPhaseBadge}
-          </Badge>
-          <p className="mt-5 text-sm font-extrabold tracking-wide text-emerald-300">{t.heroWelcome}</p>
-          <h1 className="mt-1 text-5xl font-black leading-[1.15] tracking-tight text-cream-50 sm:text-6xl">
+    <div className="mx-auto w-full max-w-3xl space-y-7 pb-2">
+      {/* ---------------- Logo hero ---------------- */}
+      <section className="animate-fade-up relative pt-3 text-center">
+        <div className="animate-float-slow pointer-events-none absolute -top-1 start-0 sm:start-4" aria-hidden="true">
+          <HeroDice className="h-14 w-14 -rotate-12 sm:h-20 sm:w-20" />
+        </div>
+        <div
+          className="animate-float-slow pointer-events-none absolute top-16 end-0 sm:end-4"
+          style={{ animationDelay: '1.4s' }}
+          aria-hidden="true"
+        >
+          <HeroDice className="h-10 w-10 rotate-12 opacity-90 sm:h-14 sm:w-14" />
+        </div>
+
+        <Badge tone="gold">
+          <Icon name="sparkles" className="h-3.5 w-3.5" />
+          {t.heroPhaseBadge}
+        </Badge>
+        <p className="mt-4 text-sm font-extrabold tracking-wide text-emerald-300">{t.heroWelcome}</p>
+        <h1 className="mt-1 text-6xl font-black leading-[1.1] tracking-tight sm:text-7xl">
+          <span className="bg-gradient-to-b from-gold-300 via-gold-400 to-gold-500 bg-clip-text text-transparent">
             {t.brandName}
-            <span className="dz-ltr mt-1 block text-2xl font-black tracking-[0.18em] text-gold-400 sm:text-3xl">
-              {t.heroTitle}
-            </span>
-          </h1>
-          <p className="mt-4 max-w-lg text-lg leading-relaxed text-cream-200/85">{t.heroSubtitle}</p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <GoldButton onClick={() => onNavigate('modes')}>
-              <Icon name="play" className="h-5 w-5" filled />
-              {t.heroCtaPlay}
-            </GoldButton>
-            <GhostButton onClick={() => onNavigate('howto')}>
-              <Icon name="book" className="h-5 w-5" />
-              {t.heroCtaRules}
-            </GhostButton>
-            <GhostButton onClick={() => onNavigate('online')}>
-              <Icon name="globe" className="h-5 w-5" />
-              {t.onlineTitle}
-            </GhostButton>
-            {hasSavedMatch && onContinueMatch ? (
-              <GhostButton onClick={onContinueMatch}>
-                <Icon name="play" className="h-5 w-5" filled />
-                {t.continueMatch}
-              </GhostButton>
-            ) : null}
-            <InstallAppButton t={t} />
-          </div>
-
-          <ul className="mt-8 flex flex-wrap gap-2.5" aria-label={t.brandSub}>
-            {[t.chipLocal, t.chipOffline, t.chipArabic].map((chip, i) => (
-              <li
-                key={chip}
-                className="inline-flex items-center gap-2 rounded-full border border-cream-100/12 bg-night-850/80 px-4 py-2 text-[13px] font-bold text-cream-200"
-              >
-                <Icon name={chipIcons[i]} className="h-4 w-4 text-gold-400" />
-                {chip}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Board preview card */}
-        <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-          <div className="animate-float-slow absolute -top-6 -end-2 z-10 sm:-end-6">
-            <HeroDice className="h-20 w-20 sm:h-24 sm:w-24" />
-          </div>
-          <Panel className="overflow-hidden p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>
-              <Badge tone="green">{t.heroPhaseBadge}</Badge>
-            </div>
-            <BoardPreview />
-            <p className="mt-3 text-center text-[13px] font-semibold text-cream-200/70">{t.boardPreviewNote}</p>
-          </Panel>
-        </div>
+          </span>
+          <span className="dz-ltr mt-1.5 block text-xl font-black tracking-[0.34em] text-cream-100/90 sm:text-2xl">
+            {t.heroTitle}
+          </span>
+        </h1>
+        <DzFlagStrip className="mx-auto mt-4 w-44! opacity-80" />
+        <p className="mx-auto mt-3.5 max-w-md text-[15px] leading-relaxed text-cream-200/85">{t.heroSubtitle}</p>
       </section>
 
-      <DzFlagStrip className="opacity-70" />
+      {/* ---------------- Main actions ---------------- */}
+      <section className="animate-fade-up mx-auto flex w-full max-w-sm flex-col gap-3" aria-label={t.brandSub}>
+        {hasSavedMatch && onContinueMatch ? (
+          <GoldButton onClick={onContinueMatch} className="w-full py-4! text-lg!">
+            <Icon name="play" className="h-6 w-6" filled />
+            {t.continueMatch}
+          </GoldButton>
+        ) : null}
 
-      {/* ---------------- Modes preview ---------------- */}
-      <section aria-labelledby="home-modes-title">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="home-modes-title" className="text-2xl font-black text-cream-50 sm:text-3xl">{t.homeModesTitle}</h2>
-            <p className="mt-1 text-[15px] text-cream-200/75">{t.homeModesSub}</p>
-          </div>
-          <GhostButton className="!px-4 !py-2.5 text-sm" onClick={() => onNavigate('modes')}>
-            {t.navModes}
-            <Icon name="chev" className="h-4 w-4 scale-x-100 rtl:-scale-x-100" />
+        <GoldButton
+          onClick={() => onNavigate('modes')}
+          className="w-full rounded-[1.7rem]! px-8! py-5! text-2xl! shadow-dz-glow"
+        >
+          <Icon name="play" className="h-7 w-7" filled />
+          {t.heroCtaPlay}
+        </GoldButton>
+
+        <div className="relative mt-1.5">
+          <span className="absolute -top-2.5 start-5 z-10 rotate-[-2deg] rounded-full bg-dzred-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow-dz-pop">
+            {t.tournamentMode}
+          </span>
+          <GhostButton
+            onClick={() => onNavigate('online')}
+            className="w-full rounded-[1.4rem]! border-dz-300/40! bg-gradient-to-b! from-dz-500/30! to-dz-600/10! px-6! py-4! text-lg! font-black hover:border-dz-300/70!"
+          >
+            <Icon name="globe" className="h-6 w-6 text-dz-300" />
+            {t.onlineTitle}
           </GhostButton>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
-          {modes.map((mode) => (
-            <article
-              key={mode.id}
-              className={cn(
-                'rounded-3xl border p-5 shadow-dz-card transition',
-                mode.available
-                  ? 'border-dz-300/30 bg-night-850/90 hover:border-dz-300/60'
-                  : 'border-cream-100/10 bg-night-900/60 opacity-80',
-              )}
-            >
-              <div className="mb-4 flex items-center justify-between">
+        <div className="flex gap-3">
+          <GhostButton onClick={() => onNavigate('howto')} className="flex-1 py-3.5!">
+            <Icon name="book" className="h-5 w-5 text-gold-400" />
+            {t.heroCtaRules}
+          </GhostButton>
+          <InstallAppButton t={t} className="flex-1 py-3.5!" />
+        </div>
+      </section>
+
+      {/* ---------------- Feature chips ---------------- */}
+      <ul className="flex flex-wrap items-center justify-center gap-2.5" aria-label={t.brandSub}>
+        {['chipLocal', 'chipOffline', 'chipArabic'].map((key, i) => (
+          <li
+            key={key}
+            className="inline-flex items-center gap-2 rounded-full border border-cream-100/12 bg-night-850/80 px-4 py-2 text-[13px] font-bold text-cream-200"
+          >
+            <Icon name={chipIcons[i]} className="h-4 w-4 text-gold-400" />
+            {t[key as 'chipLocal' | 'chipOffline' | 'chipArabic']}
+          </li>
+        ))}
+      </ul>
+
+      {/* ---------------- Modes menu ---------------- */}
+      <section aria-labelledby="home-modes-title" className="animate-fade-up">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
+          <div>
+            <h2 id="home-modes-title" className="text-2xl font-black text-cream-50">{t.homeModesTitle}</h2>
+            <p className="mt-1 text-sm text-cream-200/75">{t.homeModesSub}</p>
+          </div>
+          <GhostButton className="px-4! py-2.5! text-sm!" onClick={() => onNavigate('modes')}>
+            {t.navModes}
+            <Icon name="chev" className="h-4 w-4 rtl:-scale-x-100" />
+          </GhostButton>
+        </div>
+
+        <div className="divide-y divide-cream-100/10 overflow-hidden rounded-3xl border border-cream-100/10 bg-night-850/85 shadow-dz-card">
+          {modes.map((mode) => {
+            const rowInner = (
+              <>
                 <span
                   className={cn(
-                    'grid h-12 w-12 place-items-center rounded-2xl',
+                    'grid h-12 w-12 shrink-0 place-items-center rounded-2xl shadow-dz-pop',
                     mode.available ? 'bg-gradient-to-b from-dz-400 to-dz-600 text-white' : 'bg-cream-100/10 text-cream-200/70',
                   )}
                 >
                   <Icon name={mode.icon} className="h-6 w-6" />
                 </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-black text-cream-50">{mode.title}</span>
+                  <span className="mt-0.5 block truncate text-[13px] leading-snug text-cream-200/70">{mode.desc}</span>
+                </span>
                 <Badge tone={mode.available ? 'green' : 'muted'}>
                   {!mode.available ? <Icon name="lock" className="h-3.5 w-3.5" /> : null}
                   {mode.badge}
                 </Badge>
+                {mode.available && mode.target ? (
+                  <span className="hidden shrink-0 items-center gap-1 text-[13px] font-extrabold text-gold-400 sm:inline-flex">
+                    {t.openSetup}
+                    <Icon name="chev" className="h-4 w-4 rtl:-scale-x-100" />
+                  </span>
+                ) : null}
+              </>
+            );
+            return mode.available && mode.target ? (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => onNavigate(mode.target!)}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-start transition hover:bg-cream-100/5 active:scale-[0.99]"
+              >
+                {rowInner}
+              </button>
+            ) : (
+              <div key={mode.id} className="flex w-full items-center gap-3.5 px-4 py-3.5 opacity-70">
+                {rowInner}
               </div>
-              <h3 className="text-lg font-black text-cream-50">{mode.title}</h3>
-              <p className="mt-1.5 min-h-16 text-sm leading-relaxed text-cream-200/75">{mode.desc}</p>
-              {mode.available && mode.target ? (
-                <button
-                  type="button"
-                  onClick={() => onNavigate(mode.target!)}
-                  className="mt-4 inline-flex items-center gap-2 text-sm font-extrabold text-gold-400 transition hover:text-gold-500"
-                >
-                  <Icon name="users" className="h-4 w-4" />
-                  {t.openSetup}
-                  <Icon name="chev" className="h-4 w-4 rtl:-scale-x-100" />
-                </button>
-              ) : null}
-            </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
-      {/* ---------------- Features ---------------- */}
-      <section className="grid gap-4 sm:grid-cols-3" aria-label={t.brandSub}>
-        {features.map((f) => (
-          <Panel key={f.title} className="p-5">
-            <span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-gold-400/15 text-gold-400">
-              <Icon name={f.icon} className="h-5 w-5" />
-            </span>
-            <h3 className="font-extrabold text-cream-50">{f.title}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-cream-200/75">{f.desc}</p>
-          </Panel>
-        ))}
+      {/* ---------------- Board preview ---------------- */}
+      <section className="animate-fade-up mx-auto w-full max-w-md" aria-label={t.boardPreviewLabel}>
+        <Panel className="p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>
+            <Badge tone="green">{t.heroPhaseBadge}</Badge>
+          </div>
+          <BoardPreview />
+          <p className="mt-3 text-center text-[13px] font-semibold text-cream-200/70">{t.boardPreviewNote}</p>
+        </Panel>
       </section>
 
-      {/* ---------------- Current character (Phase 2) ---------------- */}
-      <Panel className="animate-fade-up overflow-hidden p-5 sm:p-6">
-        <div className="flex flex-col gap-5 md:flex-row md:items-center">
-          <div className="flex items-center gap-4">
-            <div className="h-28 w-28 shrink-0 overflow-hidden rounded-full shadow-dz-pop">
-              <CharacterArt character={character} />
-            </div>
-            <div>
-              <Badge tone="gold">
-                <Icon name="sparkles" className="h-3.5 w-3.5" />
-                {t.currentCharacterTitle}
-              </Badge>
-              <h2 className="mt-2 text-2xl font-black text-cream-50">{character.name[lang]}</h2>
-              <p className="text-sm font-bold text-[var(--theme-accent)]">
-                {getEnvironment(character.envId).name[lang]} · {character.wilayaLabel[lang]}
-              </p>
-              <p className="mt-1.5 max-w-md text-sm leading-relaxed text-cream-200/75">{character.personality[lang]}</p>
-            </div>
+      {/* ---------------- Current character ---------------- */}
+      <Panel className="animate-fade-up p-4 sm:p-5">
+        <div className="flex items-center gap-4">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full shadow-dz-pop ring-2 ring-gold-400/70 sm:h-24 sm:w-24">
+            <CharacterArt character={character} />
           </div>
-          <div className="relative h-32 flex-1 overflow-hidden rounded-2xl border border-cream-100/12 max-md:order-3 md:min-w-52">
+          <div className="min-w-0 flex-1">
+            <Badge tone="gold">
+              <Icon name="sparkles" className="h-3.5 w-3.5" />
+              {t.currentCharacterTitle}
+            </Badge>
+            <h2 className="mt-1.5 truncate text-xl font-black text-cream-50 sm:text-2xl">{character.name[lang]}</h2>
+            <p className="text-[13px] font-bold text-[var(--theme-accent)]">
+              {getEnvironment(character.envId).name[lang]} · {character.wilayaLabel[lang]}
+            </p>
+            <p className="mt-1 line-clamp-2 max-w-md text-sm leading-relaxed text-cream-200/75">{character.personality[lang]}</p>
+          </div>
+          <div className="relative hidden h-24 w-40 shrink-0 overflow-hidden rounded-2xl border border-cream-100/12 md:block">
             <EnvironmentArt envId={character.envId} />
           </div>
-          <GoldButton onClick={() => onNavigate('characters')} className="shrink-0 max-md:order-2">
+          <GoldButton onClick={() => onNavigate('characters')} className="shrink-0 py-3! max-md:hidden">
             <Icon name="sparkles" className="h-5 w-5" />
             {t.chooseCharacterCta}
           </GoldButton>
         </div>
+        <GoldButton onClick={() => onNavigate('characters')} className="mt-4 w-full py-3! md:hidden">
+          <Icon name="sparkles" className="h-5 w-5" />
+          {t.chooseCharacterCta}
+        </GoldButton>
       </Panel>
 
-      {/* ---------------- Phase 1 status ---------------- */}
-      <Panel className="border-gold-400/25 bg-gradient-to-l from-night-800/90 to-night-850/80 p-6 sm:p-7">
-        <div className="flex flex-wrap items-start gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold-400 text-night-900">
+      {/* ---------------- Features ---------------- */}
+      <section className="grid grid-cols-3 gap-3" aria-label={t.brandSub}>
+        {features.map((f) => (
+          <Panel key={f.title} className="p-3.5 text-center sm:p-4">
+            <span className="mx-auto mb-2.5 grid h-11 w-11 place-items-center rounded-2xl bg-gold-400/15 text-gold-400">
+              <Icon name={f.icon} className="h-5 w-5" />
+            </span>
+            <h3 className="text-sm font-extrabold text-cream-50">{f.title}</h3>
+            <p className="mt-1 hidden text-xs leading-relaxed text-cream-200/70 sm:block sm:line-clamp-3">{f.desc}</p>
+          </Panel>
+        ))}
+      </section>
+
+      {/* ---------------- Phase status (slim) ---------------- */}
+      <Panel className="border-gold-400/25 bg-gradient-to-l from-night-800/90 to-night-850/80 p-4">
+        <div className="flex items-center gap-3.5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400 text-night-900">
             <Icon name="check" className="h-6 w-6" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-black text-cream-50">{t.phase1Title}</h2>
-            <p className="mt-1.5 max-w-3xl leading-relaxed text-cream-200/80">{t.phase1Desc}</p>
+            <h2 className="font-black text-cream-50">{t.phase1Title}</h2>
+            <p className="mt-0.5 line-clamp-2 text-sm leading-relaxed text-cream-200/80">{t.phase1Desc}</p>
           </div>
           <Badge tone="gold">
             <span className="dz-ltr">PHASE 1 / 5</span>
