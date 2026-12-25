@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+android
+ios
+*.zip
+server/data*.json
+.env
+.env.*
+!.env.example
+coverage
