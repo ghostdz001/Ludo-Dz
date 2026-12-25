@@ -24,7 +24,9 @@
  * Run: npm run server   (tsx server/server.ts, PORT env, default 4000)
  * Dev: Vite proxies /socket.io to this port (see vite.config.ts).
  */
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { Server, type Socket } from 'socket.io';
 import {
@@ -374,6 +376,51 @@ function pushSystem(room: ServerRoom, system: NonNullable<ChatMessage['system']>
   });
 }
 
+/* Phase 3.11: single-service deployment — when a production build
+   exists in dist/, serve the PWA from this same origin (frontend +
+   game server + sockets on one URL). No-op in dev (Vite serves UI). */
+const DIST_DIR = join(process.cwd(), 'dist');
+const DIST_INDEX = join(DIST_DIR, 'index.html');
+const STATIC_MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function serveStatic(req: IncomingMessage, res: ServerResponse): boolean {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  if (!existsSync(DIST_INDEX)) return false;
+  try {
+    const urlPath = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+    const rel = normalize(urlPath).replace(/^(\.\.[\\/])+/g, '');
+    const filePath = join(DIST_DIR, rel);
+    if (!filePath.startsWith(DIST_DIR)) return false;
+    const target =
+      existsSync(filePath) && statSync(filePath).isFile() ? filePath : DIST_INDEX;
+    res.writeHead(200, {
+      'content-type': STATIC_MIME[extname(target).toLowerCase()] ?? 'application/octet-stream',
+      'cache-control':
+        target === DIST_INDEX ? 'no-cache' : 'public, max-age=31536000, immutable',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return true;
+    }
+    res.end(readFileSync(target));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const httpServer = createServer((req, res) => {
   if (req.url === '/healthz') {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -387,6 +434,7 @@ const httpServer = createServer((req, res) => {
     );
     return;
   }
+  if (serveStatic(req, res)) return;
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
   res.end('LUDO DZ realtime server — connect via Socket.IO at /socket.io');
 });
