@@ -82,7 +82,7 @@ import {
   STAKE_OPTIONS,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room', 'leaderboard'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room', 'leaderboard', 'shop'];
 
 /** Phase 3.7B: shared invite links arrive as #/join/CODE. */
 function parseJoinCode(hash: string): string | null {
