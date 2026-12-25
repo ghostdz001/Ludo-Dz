@@ -396,6 +396,12 @@ export function RoomLobbyScreen({
             <Badge tone="gold">{t.onlineDemoBadge}</Badge>
           )}
         </p>
+        <div className="mt-3">
+          <GoldButton onClick={() => setShowInvite(true)} className="px-5 py-2.5 text-sm">
+            <Icon name="share" className="h-4 w-4" />
+            {t.onlineShareLink}
+          </GoldButton>
+        </div>
         {myScore ? (
           <div className="mt-3">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-night-950/45 px-3 py-1 text-sm font-black text-amber-200">

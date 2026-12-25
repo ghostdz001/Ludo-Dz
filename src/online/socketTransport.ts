@@ -387,6 +387,9 @@ const socketRoomTransport: RoomTransport = {
  * server is unreachable or local transport is forced via env, so
  * resolveRoomTransport() can fall back cleanly.
  */
+/** Phase 3.17: cold-start allowance for sleeping free-tier servers. */
+export const SOCKET_CONNECT_DEADLINE_MS = 60_000;
+
 export function connectSocketTransport(): Promise<RoomTransport> {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   if (env?.VITE_ONLINE_TRANSPORT === 'local') {
@@ -396,17 +399,20 @@ export function connectSocketTransport(): Promise<RoomTransport> {
   if (!connectPromise) {
     const s = ensureSocket();
     connectPromise = new Promise<Socket>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error('connect timeout')), 2500);
+      /* Phase 3.17: a sleeping free-tier server (Render) can take up
+         to ~60s to wake, and early polls often error while it spins
+         up — so never reject on the first connect_error. Socket.IO
+         keeps reconnecting in the background; we only give up after
+         the deadline, and App retries in the background after that. */
+      const timer = window.setTimeout(() => {
+        s.off('connect', onConnect);
+        reject(new Error('connect timeout'));
+      }, SOCKET_CONNECT_DEADLINE_MS);
       const onConnect = () => {
         window.clearTimeout(timer);
         resolve(s);
       };
-      const onError = () => {
-        window.clearTimeout(timer);
-        reject(new Error('connect error'));
-      };
       s.once('connect', onConnect);
-      s.once('connect_error', onError);
     }).catch((e) => {
       // Allow a later retry to re-attempt the connection.
       connectPromise = null;
