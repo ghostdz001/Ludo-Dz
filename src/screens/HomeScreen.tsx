@@ -70,7 +70,7 @@ export function HomeScreen({
   return (
     <div className="mx-auto w-full max-w-3xl space-y-7 pb-2">
       {/* ---------------- Logo hero ---------------- */}
-      <section className="animate-fade-up relative pt-3 text-center">
+      <section className="animate-fade-up dz-hero-glow relative rounded-[2rem] px-2 pb-4 pt-5 text-center">
         <div className="animate-float-slow pointer-events-none absolute -top-1 start-0 sm:start-4" aria-hidden="true">
           <HeroDice className="h-14 w-14 -rotate-12 sm:h-20 sm:w-20" />
         </div>
@@ -102,7 +102,7 @@ export function HomeScreen({
       {/* ---------------- Main actions ---------------- */}
       <section className="animate-fade-up mx-auto flex w-full max-w-sm flex-col gap-3" aria-label={t.brandSub}>
         {hasSavedMatch && onContinueMatch ? (
-          <GoldButton onClick={onContinueMatch} className="w-full py-4! text-lg!">
+          <GoldButton onClick={onContinueMatch} className="dz-btn-shine w-full py-4! text-lg!">
             <Icon name="play" className="h-6 w-6" filled />
             {t.continueMatch}
           </GoldButton>
@@ -110,7 +110,7 @@ export function HomeScreen({
 
         <GoldButton
           onClick={() => onNavigate('modes')}
-          className="w-full rounded-[1.7rem]! px-8! py-5! text-2xl! shadow-dz-glow"
+          className="dz-btn-shine w-full rounded-[1.7rem]! px-8! py-5! text-2xl! shadow-dz-glow"
         >
           <Icon name="play" className="h-7 w-7" filled />
           {t.heroCtaPlay}
@@ -152,7 +152,7 @@ export function HomeScreen({
       </ul>
 
       {/* ---------------- Modes menu ---------------- */}
-      <section aria-labelledby="home-modes-title" className="animate-fade-up">
+      <section aria-labelledby="home-modes-title" className="animate-fade-up dz-stagger-1">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-1">
           <div>
             <h2 id="home-modes-title" className="text-2xl font-black text-cream-50">{t.homeModesTitle}</h2>
@@ -170,7 +170,7 @@ export function HomeScreen({
               <>
                 <span
                   className={cn(
-                    'grid h-12 w-12 shrink-0 place-items-center rounded-2xl shadow-dz-pop',
+                    'grid h-12 w-12 shrink-0 place-items-center rounded-2xl shadow-dz-pop transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110',
                     mode.available ? 'bg-gradient-to-b from-dz-400 to-dz-600 text-white' : 'bg-cream-100/10 text-cream-200/70',
                   )}
                 >
@@ -197,7 +197,7 @@ export function HomeScreen({
                 key={mode.id}
                 type="button"
                 onClick={() => onNavigate(mode.target!)}
-                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-start transition hover:bg-cream-100/5 active:scale-[0.99]"
+                className="group flex w-full items-center gap-3.5 px-4 py-3.5 text-start transition hover:bg-cream-100/5 active:scale-[0.99]"
               >
                 {rowInner}
               </button>
@@ -211,8 +211,8 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Board preview ---------------- */}
-      <section className="animate-fade-up mx-auto w-full max-w-md" aria-label={t.boardPreviewLabel}>
-        <Panel className="p-4 sm:p-5">
+      <section className="animate-fade-up dz-stagger-2 mx-auto w-full max-w-md" aria-label={t.boardPreviewLabel}>
+        <Panel className="p-4 transition-transform duration-300 hover:rotate-[-0.4deg] sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>
             <Badge tone="green">{t.heroPhaseBadge}</Badge>
@@ -223,9 +223,9 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Current character ---------------- */}
-      <Panel className="animate-fade-up p-4 sm:p-5">
+      <Panel className="animate-fade-up dz-stagger-3 p-4 sm:p-5">
         <div className="flex items-center gap-4">
-          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full shadow-dz-pop ring-2 ring-gold-400/70 sm:h-24 sm:w-24">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full shadow-dz-pop ring-2 ring-gold-400/70 transition-transform duration-300 hover:scale-105 sm:h-24 sm:w-24">
             <CharacterArt character={character} />
           </div>
           <div className="min-w-0 flex-1">
@@ -254,7 +254,7 @@ export function HomeScreen({
       </Panel>
 
       {/* ---------------- Features ---------------- */}
-      <section className="grid grid-cols-3 gap-3" aria-label={t.brandSub}>
+      <section className="animate-fade-up dz-stagger-4 grid grid-cols-3 gap-3" aria-label={t.brandSub}>
         {features.map((f) => (
           <Panel key={f.title} className="p-3.5 text-center sm:p-4">
             <span className="mx-auto mb-2.5 grid h-11 w-11 place-items-center rounded-2xl bg-gold-400/15 text-gold-400">
@@ -267,7 +267,7 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Phase status (slim) ---------------- */}
-      <Panel className="border-gold-400/25 bg-gradient-to-l from-night-800/90 to-night-850/80 p-4">
+      <Panel className="animate-fade-up dz-stagger-5 border-gold-400/25 bg-gradient-to-l from-night-800/90 to-night-850/80 p-4">
         <div className="flex items-center gap-3.5">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold-400 text-night-900">
             <Icon name="check" className="h-6 w-6" />
@@ -281,6 +281,12 @@ export function HomeScreen({
           </Badge>
         </div>
       </Panel>
+
+      {/* ---------------- Footer ---------------- */}
+      <div className="animate-fade-up dz-stagger-5 pt-1 text-center">
+        <DzFlagStrip className="mx-auto w-52! opacity-60" />
+        <p className="mt-2.5 text-xs font-semibold text-cream-200/55">{t.homeFooter}</p>
+      </div>
     </div>
   );
 }

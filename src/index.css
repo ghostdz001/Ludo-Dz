@@ -486,3 +486,33 @@ body.ludo-locked {
   .ludo-capture-burst { animation: none; opacity: 0; }
   .ludo-last-moved-ring { animation: none; }
 }
+
+/* Phase 3.7J — home polish: hero glow, PLAY shine sweep, entrance stagger */
+.dz-hero-glow {
+  background:
+    radial-gradient(460px 260px at 50% 0%, rgba(255, 180, 60, 0.14), transparent 70%),
+    radial-gradient(380px 230px at 88% 12%, rgba(16, 150, 90, 0.16), transparent 70%),
+    radial-gradient(380px 230px at 10% 18%, rgba(210, 16, 52, 0.12), transparent 70%);
+}
+.dz-btn-shine { position: relative; overflow: hidden; }
+.dz-btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .45) 50%, transparent 68%);
+  transform: translateX(160%);
+  animation: dz-shine 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes dz-shine {
+  0%, 55% { transform: translateX(160%); }
+  85%, 100% { transform: translateX(-160%); }
+}
+.dz-stagger-1 { animation-delay: .08s; animation-fill-mode: both; }
+.dz-stagger-2 { animation-delay: .16s; animation-fill-mode: both; }
+.dz-stagger-3 { animation-delay: .24s; animation-fill-mode: both; }
+.dz-stagger-4 { animation-delay: .32s; animation-fill-mode: both; }
+.dz-stagger-5 { animation-delay: .4s; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) {
+  .dz-btn-shine::after { animation: none; }
+}
