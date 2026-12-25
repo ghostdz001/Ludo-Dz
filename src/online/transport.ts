@@ -242,6 +242,16 @@ export function resolveRoomTransport(): Promise<RoomTransport> {
   return resolved;
 }
 
+/**
+ * Phase 3.17: forget the memoized resolution so the next
+ * resolveRoomTransport() makes a fresh connection attempt. Used by
+ * App's background retry when the server was still waking up
+ * (sleeping free-tier dyno) during the first attempt.
+ */
+export function resetResolvedTransport(): void {
+  resolved = null;
+}
+
 /** Synchronous access for code paths that already resolved the transport. */
 export function peekRoomTransport(): RoomTransport | null {
   // The resolver caches its promise; callers that need immediacy use

@@ -62,6 +62,7 @@ import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
 import { RemoteGameScreen } from './screens/RemoteGameScreen';
 import {
   localRoomTransport,
+  resetResolvedTransport,
   resolveRoomTransport,
   type MatchPayload,
   type RoomTransport,
@@ -140,6 +141,28 @@ export default function App() {
       alive = false;
     };
   }, []);
+  /* Phase 3.17: if we fell back to the local transport because the
+     server was asleep/unreachable at launch (free-tier cold start),
+     keep retrying in the background until the socket server answers
+     — unless a room or remote match is already in progress. */
+  useEffect(() => {
+    if (!transport || transport.kind === 'socket' || roomCode || remoteMatch) return;
+    let alive = true;
+    let inFlight = false;
+    const id = window.setInterval(() => {
+      if (inFlight) return;
+      inFlight = true;
+      resetResolvedTransport();
+      void resolveRoomTransport().then((resolvedTransport) => {
+        inFlight = false;
+        if (alive && resolvedTransport.kind === 'socket') setTransport(resolvedTransport);
+      });
+    }, 20000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [transport, roomCode, remoteMatch]);
   const [pendingJoinCode] = useState<string | null>(() => parseJoinCode(window.location.hash));
   const [savedGame, setSavedGame] = useState<GameState | null>(() => loadSavedGame());
   const [matchConfig, setMatchConfig] = useState<PlayerConfigInput[] | null>(null);
