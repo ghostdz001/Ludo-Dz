@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { GameSpeed, Lang, PlayerColor } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
+import type { DiceSkinDef } from '../data/shop';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { finishedCount } from '../game/engine';
@@ -101,6 +102,7 @@ export function GameScreen({
   onSaveGame,
   onFinish,
   stake = 0,
+  diceSkin = null,
   onExit,
 }: {
   t: Translations;
@@ -118,6 +120,8 @@ export function GameScreen({
   /** discard=true clears the saved match before leaving. */
   /** Phase 3.7M: wagered coins vs AI at match start (0 = free). */
   stake?: number;
+  /** Phase 3.8: equipped shop dice skin (overrides theme dice colors). */
+  diceSkin?: DiceSkinDef | null;
   onExit: (discard: boolean) => void;
 }) {
   const [paused, setPaused] = useState(false);
@@ -397,8 +401,8 @@ export function GameScreen({
               <div
                 style={
                   {
-                    '--theme-dice-bg': activeTheme.diceBg,
-                    '--theme-dice-dot': activeTheme.diceDot,
+                    '--theme-dice-bg': diceSkin?.bg ?? activeTheme.diceBg,
+                    '--theme-dice-dot': diceSkin?.dot ?? activeTheme.diceDot,
                   } as CSSProperties
                 }
               >

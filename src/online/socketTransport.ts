@@ -342,6 +342,21 @@ const socketRoomTransport: RoomTransport = {
     }
   },
 
+  async spendWallet(amount: number, name?: string) {
+    try {
+      const res = (await ensureSocket()
+        .timeout(4000)
+        .emitWithAck('wallet:spend', { amount, name })) as {
+        ok?: boolean;
+        wallet?: number;
+        error?: string;
+      };
+      return { ok: !!res?.ok, wallet: res?.wallet, error: res?.error };
+    } catch {
+      return { ok: false, error: 'timeout' as const };
+    }
+  },
+
   onScoresUpdated(cb) {
     const s = ensureSocket();
     const handler = (p: { top?: ScoreEntry[] }) => cb(p?.top ?? []);

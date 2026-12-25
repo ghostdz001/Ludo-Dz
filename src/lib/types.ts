@@ -2,7 +2,7 @@
 
 export type ScreenId =
   | 'home' | 'modes' | 'setup' | 'howto' | 'settings' | 'profile' | 'characters' | 'game'
-  | 'ladder' | 'online' | 'room' | 'leaderboard';
+  | 'ladder' | 'online' | 'room' | 'leaderboard' | 'shop';
 
 /** Phase 2 selection state: the chosen character + permanently unlocked ids. */
 export interface SelectionState {

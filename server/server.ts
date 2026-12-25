@@ -989,6 +989,25 @@ io.on('connection', (socket) => {
     persistSoon();
   });
 
+  /* Phase 3.8: shop purchases spend from the online wallet. */
+  safeOn(socket, 'wallet:spend', (payload: { amount?: number; name?: string }, ack?: Ack) => {
+    const reply = (d: unknown) => ack?.(d);
+    const userId = getUserId(socket);
+    if (!userId) return reply({ ok: false, error: 'no-user' });
+    const amount = Math.floor(Number(payload?.amount ?? 0));
+    if (!Number.isFinite(amount) || amount <= 0) return reply({ ok: false, error: 'bad-amount' });
+    const entry = ensureWallet(
+      userId,
+      typeof payload?.name === 'string' && payload.name ? payload.name.slice(0, 24) : userId,
+    );
+    if (entry.wallet < amount) return reply({ ok: false, error: 'insufficient', wallet: entry.wallet });
+    entry.wallet -= amount;
+    entry.updatedAt = Date.now();
+    reply({ ok: true, wallet: entry.wallet });
+    io.emit('scores:updated', { top: topScores() });
+    persistSoon();
+  });
+
   /* Phase 3.7L: online points + leaderboard snapshot. */
   safeOn(socket, 'scores:list', (_payload: unknown, ack?: Ack) => {
     const userId = getUserId(socket);

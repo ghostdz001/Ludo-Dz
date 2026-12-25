@@ -1,3 +1,4 @@
+import { DICE_SKINS } from '../data/shop';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SELECTION,
@@ -18,6 +19,8 @@ import {
 import type { GameState, MatchResult } from '../game/types';
 import { isValidCharacterId } from '../data/characters';
 
+const DICE_SKIN_IDS = DICE_SKINS.map((s) => s.id);
+
 const KEYS = {
   settings: 'ludo-dz:settings:v1',
   profile: 'ludo-dz:profile:v1',
@@ -27,6 +30,7 @@ const KEYS = {
   savedGame: 'ludo-dz:saved-game:v1',
   achievements: 'ludo-dz:achievements:v1',
   ladder: 'ludo-dz:ladder:v1',
+  diceSkin: 'ludo-dz:dice-skin:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -122,6 +126,35 @@ export function loadSelection(): SelectionState {
 
 export function saveSelection(selection: SelectionState): void {
   writeJson(KEYS.selection, selection);
+}
+
+/** Phase 3.8: owned/equipped dice skins (shop purchases). */
+export interface DiceSkinState {
+  owned: string[];
+  equipped: string | null;
+}
+
+export const DEFAULT_DICE_SKIN_STATE: DiceSkinState = { owned: [], equipped: null };
+
+export function loadDiceSkinState(): DiceSkinState {
+  try {
+    const raw = window.localStorage.getItem(KEYS.diceSkin);
+    if (!raw) return { ...DEFAULT_DICE_SKIN_STATE };
+    const parsed = JSON.parse(raw) as Partial<DiceSkinState>;
+    const valid = new Set(DICE_SKIN_IDS);
+    const owned = Array.isArray(parsed.owned)
+      ? [...new Set(parsed.owned.filter((id) => typeof id === 'string' && valid.has(id)))]
+      : [];
+    const equipped =
+      typeof parsed.equipped === 'string' && owned.includes(parsed.equipped) ? parsed.equipped : null;
+    return { owned, equipped };
+  } catch {
+    return { ...DEFAULT_DICE_SKIN_STATE };
+  }
+}
+
+export function saveDiceSkinState(state: DiceSkinState): void {
+  writeJson(KEYS.diceSkin, state);
 }
 
 export function loadStats(): MatchStats {

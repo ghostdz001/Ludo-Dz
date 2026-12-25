@@ -134,6 +134,10 @@ export function HomeScreen({
             <Icon name="book" className="h-5 w-5 text-gold-400" />
             {t.heroCtaRules}
           </GhostButton>
+          <GhostButton onClick={() => onNavigate('shop')} className="flex-1 py-3.5!">
+            <Icon name="bag" className="h-5 w-5" />
+            {t.navShop}
+          </GhostButton>
           <GhostButton onClick={() => onNavigate('leaderboard')} className="flex-1 py-3.5!">
             <Icon name="trophy" className="h-5 w-5 text-gold-400" />
             {t.navLeaderboard}

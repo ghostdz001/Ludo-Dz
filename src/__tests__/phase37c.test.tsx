@@ -84,6 +84,7 @@ function makeFakeTransport(initial: MatchPayload) {
     getScores: async () => ({ me: null, top: [] }),
     onScoresUpdated: () => () => undefined,
   setStake: () => undefined,
+  spendWallet: async () => ({ ok: false }),
   };
   return {
     transport,

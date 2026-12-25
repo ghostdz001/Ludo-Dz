@@ -120,6 +120,8 @@ export interface RoomTransport {
   setStake(code: string, stake: number): void;
   /** Phase 3.7L: online leaderboard snapshot + live updates. */
   getScores(): Promise<ScoresPayload>;
+  /** Phase 3.8: spend online coins (shop); socket-only — local stub fails. */
+  spendWallet(amount: number, name?: string): Promise<{ ok: boolean; wallet?: number; error?: string }>;
   onScoresUpdated(cb: (top: ScoreEntry[]) => void): () => void;
 }
 
@@ -216,6 +218,7 @@ export const localRoomTransport: RoomTransport = {
     return { me: null, top: [] };
   },
   onScoresUpdated: () => () => undefined,
+  spendWallet: async () => ({ ok: false, error: 'offline' }),
 };
 
 let resolved: Promise<RoomTransport> | null = null;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Translations } from '../i18n/translations';
 import type { Lang, PlayerColor } from '../lib/types';
 import { getCharacterById } from '../data/characters';
+import type { DiceSkinDef } from '../data/shop';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { legalMoves } from '../game/engine';
@@ -59,6 +60,8 @@ export interface RemoteGameScreenProps {
   reducedMotion: boolean;
   /** Mirrors the global sound setting (Phase 3.7K). */
   sound?: boolean;
+  /** Phase 3.8: equipped shop dice skin (overrides theme dice colors). */
+  diceSkin?: DiceSkinDef | null;
   onFinish: (result: MatchResult) => void;
   /** Phase 3.7G: called with the finished payload when a tournament next leg is queued. */
   onNextMatch?: (payload: MatchPayload) => void;
@@ -75,6 +78,7 @@ export function RemoteGameScreen({
   isHost,
   reducedMotion,
   sound = true,
+  diceSkin = null,
   onFinish,
   onNextMatch,
   onExit,
@@ -479,8 +483,8 @@ export function RemoteGameScreen({
                     <div
                       style={
                         {
-                          '--theme-dice-bg': activeTheme.diceBg,
-                          '--theme-dice-dot': activeTheme.diceDot,
+                          '--theme-dice-bg': diceSkin?.bg ?? activeTheme.diceBg,
+                          '--theme-dice-dot': diceSkin?.dot ?? activeTheme.diceDot,
                         } as CSSProperties
                       }
                     >

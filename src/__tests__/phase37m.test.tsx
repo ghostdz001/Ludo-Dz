@@ -59,6 +59,7 @@ function makeFake({ room = null, payload = null, scores = { me: null, top: [] },
     getScores: async () => scores,
     onScoresUpdated: () => () => undefined,
     setStake,
+    spendWallet: async () => ({ ok: false }),
   };
   return { transport, setStake };
 }
