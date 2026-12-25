@@ -31,6 +31,14 @@ function initials(name: string): string {
   return trimmed.slice(0, 2).toUpperCase();
 }
 
+/**
+ * Phase 3.9 — mobile app shell. The whole app lives in ONE centered
+ * phone-width column (max-w-[30rem]) with a sticky top bar and a
+ * fixed bottom navigation, on every screen size — it never fans out
+ * into a desktop web page (the old md: sidebar is gone). On large
+ * screens the column is framed by hairline borders over the themed
+ * backdrop, like a phone on a wallpaper.
+ */
 export function Layout({
   screen,
   onNavigate,
@@ -57,7 +65,7 @@ export function Layout({
   const items = navItems(t);
   const go = (s: ScreenId) => {
     onNavigate(s);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
   };
 
   return (
@@ -69,102 +77,49 @@ export function Layout({
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto flex w-full max-w-7xl">
-        {/* ---------- Desktop sidebar ---------- */}
-        <aside className="dz-bar ludo-app-aside sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-6 border-e border-cream-100/10 px-5 py-6 backdrop-blur md:flex">
-          <button type="button" onClick={() => go('home')} className="text-start" aria-label={t.brandSub}>
-            <BrandWordmark t={t} />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col sm:border-x sm:border-cream-100/10 sm:shadow-dz-card">
+        {/* App top bar (all screen sizes) */}
+        <header className="dz-bar ludo-app-mobileheader sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur">
+          <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
+            <BrandWordmark t={t} compact />
           </button>
-          <DzFlagStrip />
+          <button
+            type="button"
+            onClick={() => go('profile')}
+            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xs font-black text-night-900"
+            aria-label={t.navProfile}
+          >
+            {initials(profileName)}
+            <TokenDot color={profileColor} className="absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 border-night-900" />
+          </button>
+        </header>
 
-          <nav className="flex flex-col gap-1.5" aria-label={t.brandName}>
-            {items.map((item) => {
-              const active = screen === item.id || (item.id === 'modes' && screen === 'setup');
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => go(item.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-3 rounded-2xl px-4 py-3 text-start text-[15px] font-bold transition',
-                    active
-                      ? 'dz-nav-active text-white shadow-dz-pop'
-                      : 'text-cream-200/85 hover:bg-cream-100/10 hover:text-cream-50',
-                  )}
-                >
-                  <Icon name={item.icon} className="h-5 w-5 shrink-0" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="mt-auto space-y-4">
+        {previewLabel ? (
+          <div className="dz-pop-in mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--theme-line)] bg-[var(--theme-surface2)] px-4 py-3" role="status">
+            <p className="flex items-center gap-2 text-sm font-extrabold text-cream-50">
+              <Icon name="sparkles" className="h-4 w-4 text-[var(--theme-accent)]" />
+              {previewLabel}
+            </p>
             <button
               type="button"
-              onClick={() => go('profile')}
-              className="flex w-full items-center gap-3 rounded-2xl border border-cream-100/10 bg-night-850 px-4 py-3 text-start transition hover:bg-night-800"
+              onClick={onExitPreview}
+              className="dz-btn-accent rounded-xl px-4 py-2 text-sm font-black transition hover:brightness-105 active:scale-[0.98]"
             >
-              <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-sm font-black text-night-900">
-                {initials(profileName)}
-                <TokenDot color={profileColor} className="absolute -bottom-0.5 -end-0.5 h-4 w-4 border-night-900" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-extrabold text-cream-50">
-                  {profileName.trim() || t.navProfile}
-                </span>
-                <span className="dz-ltr block text-xs font-bold tracking-[0.25em] text-gold-400">{t.brandSub}</span>
-              </span>
+              {t.exitPreview}
             </button>
-            <p className="px-1 text-xs leading-relaxed text-cream-200/50">{t.footerNote}</p>
           </div>
-        </aside>
+        ) : null}
 
-        {/* ---------- Main column ---------- */}
-        <div className="min-w-0 flex-1">
-          {/* Mobile top bar */}
-          <header className="dz-bar ludo-app-mobileheader sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur md:hidden">
-            <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
-              <BrandWordmark t={t} compact />
-            </button>
-            <button
-              type="button"
-              onClick={() => go('profile')}
-              className="relative grid h-10 w-10 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xs font-black text-night-900"
-              aria-label={t.navProfile}
-            >
-              {initials(profileName)}
-              <TokenDot color={profileColor} className="absolute -bottom-0.5 -end-0.5 h-3.5 w-3.5 border-night-900" />
-            </button>
-          </header>
-
-          {previewLabel ? (
-            <div className="dz-pop-in mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--theme-line)] bg-[var(--theme-surface2)] px-4 py-3 sm:mx-6 md:mx-10" role="status">
-              <p className="flex items-center gap-2 text-sm font-extrabold text-cream-50">
-                <Icon name="sparkles" className="h-4 w-4 text-[var(--theme-accent)]" />
-                {previewLabel}
-              </p>
-              <button
-                type="button"
-                onClick={onExitPreview}
-                className="dz-btn-accent rounded-xl px-4 py-2 text-sm font-black transition hover:brightness-105 active:scale-[0.98]"
-              >
-                {t.exitPreview}
-              </button>
-            </div>
-          ) : null}
-          <main className="ludo-app-main px-4 pb-28 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-10">{children}</main>
-        </div>
+        <main className="ludo-app-main flex-1 px-4 pb-28 pt-5">{children}</main>
       </div>
 
-      {/* ---------- Mobile bottom navigation ---------- */}
+      {/* Bottom navigation — fixed inside the same phone column */}
       <nav
-        className="dz-bar ludo-app-bottomnav fixed inset-x-0 bottom-0 z-40 border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="dz-bar ludo-app-bottomnav fixed bottom-0 left-1/2 z-40 w-full max-w-[30rem] -translate-x-1/2 border-x border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur"
         aria-label={t.brandName}
       >
         <DzFlagStrip className="h-1 rounded-none opacity-80" />
-        <div className="grid grid-cols-6">
+        <div className="grid grid-cols-8">
           {items.map((item) => {
             const active = screen === item.id || (item.id === 'modes' && screen === 'setup');
             return (

@@ -79,12 +79,17 @@
 html {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  /* Phase 3.9: app feel — no pull-to-refresh / rubber-band scrolling */
+  overscroll-behavior: none;
 }
 
 body {
   background-color: var(--color-night-950);
   color: var(--color-cream-100);
   min-height: 100dvh;
+  /* Phase 3.9: instant taps (no double-tap zoom delay), app-like */
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 /* Subtle Algerian geometric backdrop: layered radial glows + fine dot grid */

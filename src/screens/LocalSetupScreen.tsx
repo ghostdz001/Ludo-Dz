@@ -138,7 +138,7 @@ export function LocalSetupScreen({
         backLabel={t.back}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6">
         <div className="space-y-6">
           <Panel className="p-6">
             <h2 className="mb-4 text-base font-black text-cream-50">{t.setupCountLabel}</h2>
@@ -193,7 +193,7 @@ export function LocalSetupScreen({
                       </span>
                     </div>
 
-                    <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-3.5 grid gap-3">
                       <div>
                         <p className="mb-1.5 text-xs font-black tracking-wide text-cream-200/60">{t.setupKindLabel}</p>
                         <div className="grid grid-cols-2 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.setupKindLabel}>

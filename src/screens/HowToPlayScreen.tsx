@@ -30,8 +30,8 @@ export function HowToPlayScreen({
         backLabel={t.back}
       />
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-        <ol className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-6">
+        <ol className="grid gap-4">
           {steps.map((step, i) => (
             <li key={step.title} className="animate-fade-up" style={{ animationDelay: `${i * 70}ms` }}>
               <Panel className="h-full p-5 transition hover:border-gold-400/30">

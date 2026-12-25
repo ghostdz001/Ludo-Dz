@@ -254,12 +254,12 @@ export function ShopScreen({
         </ul>
       </Panel>
 
-      <Panel className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <Panel className="flex flex-col gap-3 p-4">
         <p className="flex items-start gap-2 text-sm leading-relaxed text-cream-200/75">
           <Icon name="star" className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
           {t.earnCoinsHint}
         </p>
-        <GoldButton onClick={onEarnCoins} className="w-full shrink-0 px-5! py-3! text-sm! sm:w-auto">
+        <GoldButton onClick={onEarnCoins} className="w-full px-5! py-3! text-sm!">
           {t.earnCoinsButton}
         </GoldButton>
       </Panel>

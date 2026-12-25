@@ -449,7 +449,7 @@ export function RoomLobbyScreen({
       ) : null}
 
       {/* Seats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: room.targetPlayers }, (_, i) => {
           const seat = room.seats[i];
           if (!seat) {
@@ -505,7 +505,7 @@ export function RoomLobbyScreen({
             <Icon name="trophy" className="h-5 w-5" />
             {t.tournamentMode}
           </h3>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2">
             <BracketRow
               label={t.tournamentSf1}
               aName={plan[0]?.name ?? null}

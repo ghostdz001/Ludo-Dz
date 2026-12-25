@@ -185,7 +185,7 @@ export function OnlineScreen({
         <h2 className="text-xl font-black text-cream-50">{t.onlineJoinTitle}</h2>
         <p className="mt-1 text-sm leading-relaxed text-cream-200/70">{t.onlineJoinHint}</p>
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="mt-5 flex flex-col gap-3">
           <label className="flex-1">
             <span className="mb-1.5 block text-sm font-bold text-cream-200/80">{t.onlineCodeLabel}</span>
             <input
@@ -224,7 +224,7 @@ export function OnlineScreen({
         <Panel className="animate-fade-up p-6 sm:p-7">
           <h2 className="text-xl font-black text-cream-50">{t.onlineWatchTitle}</h2>
           <p className="mt-1 text-sm leading-relaxed text-cream-200/70">{t.onlineWatchHint}</p>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="mt-5 flex flex-col gap-3">
             <label className="flex-1">
               <span className="mb-1.5 block text-sm font-bold text-cream-200/80">{t.onlineCodeLabel}</span>
               <input

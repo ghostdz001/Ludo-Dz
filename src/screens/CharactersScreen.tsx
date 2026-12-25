@@ -135,7 +135,7 @@ export function CharactersScreen({
         </p>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {visible.map((char, i) => {
           const unlocked = unlockedIds.includes(char.id);
           const selected = char.id === selectedId;
@@ -206,7 +206,7 @@ export function CharactersScreen({
               <Icon name="chev" className="h-5 w-5 rotate-90" />
             </button>
 
-            <div className="grid gap-6 sm:grid-cols-[240px_1fr]">
+            <div className="grid gap-5">
               <div>
                 <CharacterArt character={detail} className={cn('mx-auto max-w-60', !detailUnlocked && 'saturate-[0.5]')} />
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

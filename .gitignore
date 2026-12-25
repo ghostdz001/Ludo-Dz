@@ -16,3 +16,7 @@ server/*.bak
 
 # Generated download artifact (never commit)
 Ludo-Dz.zip
+
+# Capacitor native projects (generated locally — docs/CAPACITOR-ANDROID.md)
+android/
+ios/
