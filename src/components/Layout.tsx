@@ -129,11 +129,11 @@ export function Layout({
                 onClick={() => go(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center gap-1 px-1 py-2.5 text-xs font-bold transition',
+                  'flex flex-col items-center gap-1 px-0.5 py-2 text-[10px] font-bold transition',
                   active ? 'text-[var(--theme-accent)]' : 'text-cream-200/70 hover:text-cream-50',
                 )}
               >
-                <span className={cn('grid h-9 w-12 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
+                <span className={cn('grid h-8 w-10 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
                   <Icon name={item.icon} className="h-5 w-5" />
                 </span>
                 <span className="max-w-full truncate">{item.label}</span>

@@ -148,8 +148,10 @@ export function HomeScreen({
             <Icon name="trophy" className="h-5 w-5 text-gold-400" />
             {t.navLeaderboard}
           </GhostButton>
-          <InstallAppButton t={t} className="flex-1 py-3.5!" />
         </div>
+        {/* Phase 3.12: install lives on its own full-width row — the long
+            label wrapped into a tall block inside the 4-button row. */}
+        <InstallAppButton t={t} className="w-full py-3.5!" />
       </section>
 
       {/* ---------------- Daily missions (Phase 3.10) ---------------- */}
