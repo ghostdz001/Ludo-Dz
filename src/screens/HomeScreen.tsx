@@ -106,7 +106,7 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Main actions ---------------- */}
-      <section className="animate-fade-up mx-auto flex w-full max-w-sm flex-col gap-3" aria-label={t.brandSub}>
+      <section className="animate-fade-up flex w-full flex-col gap-3" aria-label={t.brandSub}>
         {hasSavedMatch && onContinueMatch ? (
           <GoldButton onClick={onContinueMatch} className="dz-btn-shine w-full py-4! text-lg!">
             <Icon name="play" className="h-6 w-6" filled />
@@ -156,7 +156,7 @@ export function HomeScreen({
 
       {/* ---------------- Daily missions (Phase 3.10) ---------------- */}
       {daily && onClaimMission ? (
-        <section aria-label={t.missionsTitle} className="animate-fade-up dz-stagger-1 mx-auto w-full max-w-md">
+        <section aria-label={t.missionsTitle} className="animate-fade-up dz-stagger-1 w-full">
           <Panel className="p-4">
             <div className="flex items-center gap-2">
               <Icon name="target" className="h-5 w-5 text-gold-400" />
@@ -289,7 +289,7 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Board preview ---------------- */}
-      <section className="animate-fade-up dz-stagger-2 mx-auto w-full max-w-md" aria-label={t.boardPreviewLabel}>
+      <section className="animate-fade-up dz-stagger-2 w-full" aria-label={t.boardPreviewLabel}>
         <Panel className="p-4 transition-transform duration-300 hover:rotate-[-0.4deg] sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>

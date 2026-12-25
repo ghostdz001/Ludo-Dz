@@ -77,7 +77,7 @@ export function Layout({
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col sm:border-x sm:border-cream-100/10 sm:shadow-dz-card">
+      <div className="dz-surface2 relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col sm:border-x sm:shadow-dz-card">
         {/* App top bar (all screen sizes) */}
         <header className="dz-bar ludo-app-mobileheader sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur">
           <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
@@ -110,7 +110,7 @@ export function Layout({
           </div>
         ) : null}
 
-        <main className="ludo-app-main flex-1 px-4 pb-28 pt-5">{children}</main>
+        <main className="ludo-app-main flex-1 px-3 pb-28 pt-5 sm:px-4">{children}</main>
       </div>
 
       {/* Bottom navigation — fixed inside the same phone column */}
