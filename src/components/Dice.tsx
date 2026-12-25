@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
+import { playSixCelebration } from '../lib/sounds';
 
 const PIPS: Record<number, string[]> = {
   1: ['center'],
@@ -89,6 +90,7 @@ export function Dice({
   const [wiggle, setWiggle] = useState(false);
   /** Random near-centre resting offset (percent of dice size). */
   const [rest, setRest] = useState({ x: 0, y: 0 });
+  const wasRollingRef = useRef(false);
 
   /* Every roll (drag, keyboard or AI) lands at a fresh near-centre spot. */
   useEffect(() => {
@@ -99,6 +101,12 @@ export function Dice({
       });
     }
   }, [rolling]);
+
+  /* Phase 3.7J: celebrate a settled 6 with a synthesized jingle. */
+  useEffect(() => {
+    if (wasRollingRef.current && !rolling && value === 6) playSixCelebration();
+    wasRollingRef.current = rolling;
+  }, [rolling, value]);
 
   useEffect(() => () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
