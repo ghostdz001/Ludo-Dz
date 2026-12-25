@@ -1,5 +1,12 @@
 import { DICE_SKINS } from '../data/shop';
 import {
+  MISSION_POOL,
+  emptyDailyState,
+  refreshDailyState,
+  todayKey,
+  type DailyMissionsState,
+} from './missions';
+import {
   DEFAULT_PROFILE,
   DEFAULT_SELECTION,
   DEFAULT_SETTINGS,
@@ -31,6 +38,7 @@ const KEYS = {
   achievements: 'ludo-dz:achievements:v1',
   ladder: 'ludo-dz:ladder:v1',
   diceSkin: 'ludo-dz:dice-skin:v1',
+  dailyMissions: 'ludo-dz:daily-missions:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -155,6 +163,42 @@ export function loadDiceSkinState(): DiceSkinState {
 
 export function saveDiceSkinState(state: DiceSkinState): void {
   writeJson(KEYS.diceSkin, state);
+}
+
+/** Phase 3.10: daily missions progress (reset automatically each day). */
+function sanitizeCount(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+}
+
+export function loadDailyMissions(): DailyMissionsState {
+  try {
+    const raw = window.localStorage.getItem(KEYS.dailyMissions);
+    if (!raw) return emptyDailyState(todayKey());
+    const parsed = JSON.parse(raw) as Partial<DailyMissionsState>;
+    const validIds = new Set(MISSION_POOL.map((m) => m.id));
+    const progress = parsed.progress ?? ({} as DailyMissionsState['progress']);
+    const sanitized: DailyMissionsState = {
+      date: typeof parsed.date === 'string' ? parsed.date : todayKey(),
+      progress: {
+        games: sanitizeCount(progress.games),
+        wins: sanitizeCount(progress.wins),
+        captures: sanitizeCount(progress.captures),
+        points: sanitizeCount(progress.points),
+        finished: sanitizeCount(progress.finished),
+        rolls: sanitizeCount(progress.rolls),
+      },
+      claimed: Array.isArray(parsed.claimed)
+        ? [...new Set(parsed.claimed.filter((id) => typeof id === 'string' && validIds.has(id)))]
+        : [],
+    };
+    return refreshDailyState(sanitized, todayKey());
+  } catch {
+    return emptyDailyState(todayKey());
+  }
+}
+
+export function saveDailyMissions(state: DailyMissionsState): void {
+  writeJson(KEYS.dailyMissions, state);
 }
 
 export function loadStats(): MatchStats {

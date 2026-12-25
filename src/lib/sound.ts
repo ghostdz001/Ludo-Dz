@@ -125,3 +125,90 @@ export function playSixCelebration(): void {
   tone(1567.98, 1567.98, 0.3, 'sine', 0.06, 0.28); // G6 sparkle
   tone(2093, 2093, 0.36, 'sine', 0.05, 0.34); // C7 sparkle
 }
+
+/* ---- Phase 3.10: gentle background pad (settings.music) ---- */
+
+interface MusicNodes {
+  oscs: OscillatorNode[];
+  gain: GainNode;
+  timer: number;
+}
+
+let musicNodes: MusicNodes | null = null;
+
+/** Slow Am – F – G – Em pad (root-position triads). */
+const MUSIC_CHORDS: number[][] = [
+  [220.0, 261.63, 329.63],
+  [174.61, 220.0, 261.63],
+  [196.0, 246.94, 293.66],
+  [164.81, 196.0, 246.94],
+];
+const MUSIC_CHORD_MS = 8000;
+
+export function isBackgroundMusicPlaying(): boolean {
+  return musicNodes !== null;
+}
+
+/**
+ * Start (idempotent) the soft background pad. Safe before any user
+ * gesture: the shared context stays suspended until the first tap
+ * (getContext resumes it). Very low volume through a low-pass filter.
+ */
+export function startBackgroundMusic(): void {
+  if (musicNodes) return;
+  const ac = getContext();
+  if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.045, t + 1.4);
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(640, t);
+    filter.Q.setValueAtTime(0.4, t);
+    filter.connect(gain).connect(ac.destination);
+    const oscs = MUSIC_CHORDS[0].map((freq) => {
+      const osc = ac.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.connect(filter);
+      osc.start(t);
+      return osc;
+    });
+    let chord = 0;
+    const timer = window.setInterval(() => {
+      chord = (chord + 1) % MUSIC_CHORDS.length;
+      const now = ac.currentTime;
+      oscs.forEach((osc, i) => {
+        osc.frequency.exponentialRampToValueAtTime(MUSIC_CHORDS[chord][i], now + 2.6);
+      });
+    }, MUSIC_CHORD_MS);
+    musicNodes = { oscs, gain, timer };
+  } catch {
+    /* audio unavailable — stay silent */
+  }
+}
+
+/** Fade the pad out and release its nodes. */
+export function stopBackgroundMusic(): void {
+  if (!musicNodes) return;
+  const { oscs, gain, timer } = musicNodes;
+  musicNodes = null;
+  window.clearInterval(timer);
+  try {
+    const ac = getContext();
+    const t = ac ? ac.currentTime : 0;
+    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value || 0.0001), t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    window.setTimeout(() => {
+      oscs.forEach((o) => {
+        try { o.stop(); } catch { /* already stopped */ }
+        o.disconnect();
+      });
+      gain.disconnect();
+    }, 650);
+  } catch {
+    /* ignore */
+  }
+}
