@@ -322,15 +322,22 @@ body.ludo-locked {
   padding-inline-end: 2px;
 }
 /* Final-review fixes (PR #4): on short viewports reclaim vertical space —
-   the legend and the in-game header subtitle are dropped, and in short
-   landscape the app chrome (aside / mobile header / bottom nav, reachable
-   again via the pause menu's exit actions) is hidden during a match so
-   the board cell is not squeezed to ~76px at 800x360. */
+   the legend is dropped, and in short landscape the app chrome (aside /
+   mobile header / bottom nav, reachable again via the pause menu's exit
+   actions) is hidden during a match so the board cell is not squeezed
+   to ~76px at 800x360. Phase 3.18: the portrait turn header is NOT
+   dropped anymore (short phones lost the turn indicator entirely) —
+   it compacts instead, staying within the pause button's row height
+   so the 278px board reserve remains valid. */
 @media (max-height: 640px) {
   .ludo-board-legend { display: none; }
 }
 @media (orientation: portrait) and (max-height: 700px) {
-  .ludo-game-turninfo { display: none; }
+  .ludo-game-header { gap: 8px; }
+  .ludo-game-turninfo { gap: 8px; }
+  .ludo-game-turninfo > span { width: 38px; height: 38px; border-radius: 12px; }
+  .ludo-game-turninfo h1 { font-size: 17px; line-height: 1.2; }
+  .ludo-game-turninfo p { font-size: 11px; line-height: 1.2; }
 }
 @media (orientation: landscape) and (max-height: 640px) {
   .ludo-in-game .ludo-app-main { padding-top: 12px; padding-bottom: 12px; }
