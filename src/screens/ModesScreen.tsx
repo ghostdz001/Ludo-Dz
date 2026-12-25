@@ -32,39 +32,41 @@ export function ModesScreen({
           <Panel
             key={mode.id}
             className={cn(
-              'animate-fade-up p-6 transition sm:p-7',
+              'animate-fade-up p-5 transition sm:p-7',
               mode.available ? 'border-dz-300/35' : 'opacity-75',
             )}
           >
-            <div style={{ animationDelay: `${i * 90}ms` }} className="flex items-center gap-4">
+            <div style={{ animationDelay: `${i * 90}ms` }} className="flex flex-col gap-4">
+              <div className="flex items-center gap-3 sm:gap-4">
               <span
                 className={cn(
-                  'grid h-16 w-16 shrink-0 place-items-center rounded-3xl',
+                  'grid h-14 w-14 shrink-0 place-items-center rounded-3xl sm:h-16 sm:w-16',
                   mode.available
                     ? 'bg-gradient-to-b from-dz-400 to-dz-600 text-white shadow-dz-pop'
                     : 'bg-cream-100/10 text-cream-200/60',
                 )}
               >
-                <Icon name={mode.icon} className="h-8 w-8" />
+                <Icon name={mode.icon} className="h-7 w-7 sm:h-8 sm:w-8" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-black text-cream-50">{mode.title}</h2>
+                  <h2 className="text-lg font-black text-cream-50 sm:text-xl">{mode.title}</h2>
                   <Badge tone={mode.available ? 'green' : 'muted'}>
                     {!mode.available ? <Icon name="lock" className="h-3.5 w-3.5" /> : <Icon name="check" className="h-3.5 w-3.5" />}
                     {mode.badge}
                   </Badge>
                 </div>
-                <p className="mt-1.5 leading-relaxed text-cream-200/80">{mode.desc}</p>
               </div>
+              </div>
+              <p className="leading-relaxed text-cream-200/80">{mode.desc}</p>
               {mode.available && mode.target ? (
-                <GoldButton onClick={() => onNavigate(mode.target!)} className="shrink-0">
+                <GoldButton onClick={() => onNavigate(mode.target!)} className="w-full sm:w-auto sm:self-end">
                   <Icon name="users" className="h-5 w-5" />
                   {mode.id === 'ladder' ? t.ladderOpen : mode.id === 'online' ? t.onlineOpen : t.openSetup}
                 </GoldButton>
               ) : (
                 <span
-                  className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-cream-100/15 bg-night-800 px-5 py-3 text-sm font-bold text-cream-200/50"
+                  className="inline-flex w-full shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-cream-100/15 bg-night-800 px-5 py-3 text-sm font-bold text-cream-200/50 sm:w-auto sm:self-end"
                   aria-disabled="true"
                 >
                   <Icon name="lock" className="h-4 w-4" />

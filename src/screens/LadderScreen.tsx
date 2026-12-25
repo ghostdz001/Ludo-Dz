@@ -78,10 +78,11 @@ export function LadderScreen({
               key={stage.id}
               className={cn('p-5', isCleared && 'border-gold-400/40', isLocked && 'opacity-55')}
             >
-              <div className="animate-fade-up flex items-center gap-4" style={{ animationDelay: `${i * 70}ms` }}>
+              <div className="animate-fade-up flex flex-col gap-3 min-[480px]:flex-row min-[480px]:items-center min-[480px]:gap-4" style={{ animationDelay: `${i * 70}ms` }}>
+              <div className="flex min-w-0 flex-1 items-center gap-3 min-[480px]:gap-4">
               <span
                 className={cn(
-                  'grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-black',
+                  'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-lg font-black min-[480px]:h-12 min-[480px]:w-12',
                   isCleared
                     ? 'bg-gradient-to-b from-gold-400 to-gold-600 text-night-900'
                     : isCurrent
@@ -106,13 +107,14 @@ export function LadderScreen({
                   {stage.aiDifficulties.map(difficultyLabel).join(' · ')}
                 </p>
               </div>
+              </div>
               {isLocked ? null : isCleared ? (
-                <GhostButton className="shrink-0 px-3 py-2 text-sm" onClick={() => onStartStage(i)}>
+                <GhostButton className="w-full shrink-0 px-3 py-2.5 text-sm min-[480px]:w-auto" onClick={() => onStartStage(i)}>
                   <Icon name="play" className="h-4 w-4" filled />
                   {t.ladderReplay}
                 </GhostButton>
               ) : (
-                <GoldButton className="shrink-0 px-4 py-2.5 text-sm" onClick={() => onStartStage(i)}>
+                <GoldButton className="w-full shrink-0 px-4 py-2.5 text-sm min-[480px]:w-auto" onClick={() => onStartStage(i)}>
                   <Icon name="play" className="h-4 w-4" filled />
                   {t.ladderPlay}
                 </GoldButton>
