@@ -18,11 +18,14 @@ const RARITY_STYLE: Record<Rarity, string> = {
 };
 
 /**
- * Phase 3.8 — the shop. Characters are bought with coins (price by
- * rarity; the starter is always owned and the wilaya unlock remains
- * a free alternative). Dice skins recolor the die everywhere.
- * Payment is split by App.purchaseWithCoins: local wallet first,
- * then the online wallet via the server.
+ * Phase 3.8 — the shop (mobile-app layout: one column, full-width
+ * rows, thumb-sized actions; the column stays phone-width so it
+ * never stretches into a desktop web page).
+ *
+ * Characters are bought with coins (price by rarity; the starter is
+ * always owned and the wilaya unlock remains a free alternative).
+ * Dice skins recolor the die everywhere. Payment is split by
+ * App.purchaseWithCoins: local wallet first, then the online wallet.
  */
 export function ShopScreen({
   t,
@@ -101,14 +104,15 @@ export function ShopScreen({
     }
   };
 
+  /* Full-width thumb target (the `!` overrides the base button padding,
+     since cn() does not merge conflicting utilities). */
   const priceButton = (price: number, busyNow: boolean, onBuy: () => void) => (
-    <GoldButton
-      disabled={total < price || busyNow}
-      onClick={onBuy}
-      className="px-4 py-2 text-sm"
-    >
+    <GoldButton disabled={total < price || busyNow} onClick={onBuy} className="w-full px-4! py-3! text-sm!">
       <Icon name="star" className="h-4 w-4" />
-      {t.buyLabel} · <span className="dz-ltr">{price.toLocaleString()}</span>
+      {t.buyLabel}
+      <span aria-hidden="true">·</span>
+      <span className="dz-ltr">{price.toLocaleString()}</span>
+      {t.coinsLabel}
     </GoldButton>
   );
 
@@ -116,27 +120,24 @@ export function ShopScreen({
     const owned = ownedSkinIds.includes(s.id);
     const equipped = equippedSkinId === s.id;
     return (
-      <li
-        key={s.id}
-        className="rounded-2xl border border-cream-100/10 bg-night-950/45 p-4 text-center"
-      >
+      <li key={s.id} className="rounded-2xl border border-cream-100/10 bg-night-950/45 p-3.5 text-center">
         <div
           className="mx-auto w-fit"
           style={{ '--theme-dice-bg': s.bg, '--theme-dice-dot': s.dot } as CSSProperties}
         >
           <Dice value={5} label="" disabled />
         </div>
-        <p className="mt-3 text-sm font-black text-cream-50">{s.name[lang]}</p>
+        <p className="mt-2.5 text-sm font-black text-cream-50">{s.name[lang]}</p>
         <div className="mt-2.5">
           {!owned ? (
             priceButton(s.price, busy === s.id, () => void buySkin(s.id))
           ) : equipped ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3.5 py-2 text-sm font-black text-emerald-300">
+            <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-emerald-500/20 py-3! text-sm font-black text-emerald-300">
               <Icon name="check" className="h-4 w-4" />
               {t.equippedLabel}
             </span>
           ) : (
-            <GhostButton onClick={() => onEquipSkin(s.id)} className="px-4 py-2 text-sm">
+            <GhostButton onClick={() => onEquipSkin(s.id)} className="w-full px-4! py-3! text-sm!">
               {t.equipLabel}
             </GhostButton>
           )}
@@ -146,16 +147,14 @@ export function ShopScreen({
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black text-cream-50 sm:text-3xl">
-            <Icon name="bag" className="h-7 w-7 text-gold-400" />
-            {t.shopTitle}
-          </h1>
-          <p className="mt-1 text-sm font-bold text-cream-200/70">{t.shopSub}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div className="mx-auto w-full max-w-xl space-y-4">
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-black text-cream-50">
+          <Icon name="bag" className="h-7 w-7 text-gold-400" />
+          {t.shopTitle}
+        </h1>
+        <p className="mt-1 text-sm font-bold leading-relaxed text-cream-200/70">{t.shopSub}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-400/15 px-3.5 py-1.5 text-sm font-black text-gold-300">
             <Icon name="star" className="h-4 w-4" />
             {t.myCoinsLabel}: <span className="dz-ltr">{wallet.toLocaleString()}</span>
@@ -169,17 +168,17 @@ export function ShopScreen({
       </div>
 
       {total < 150 ? (
-        <p className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-200">
+        <p className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm font-bold leading-relaxed text-amber-200">
           {t.notEnoughCoins}
         </p>
       ) : null}
 
-      <Panel className="p-5 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-base font-black text-cream-100">
+      <Panel className="p-4 sm:p-5">
+        <h2 className="mb-3.5 flex items-center gap-2 text-base font-black text-cream-100">
           <Icon name="sparkles" className="h-5 w-5 text-gold-400" />
           {t.shopCharacters}
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="space-y-3">
           {CHARACTERS.map((c) => {
             const owned = c.id === STARTER_CHARACTER_ID || ownedCharacterIds.includes(c.id);
             const selected = selectedCharacterId === c.id;
@@ -188,79 +187,79 @@ export function ShopScreen({
               <li
                 key={c.id}
                 className={cn(
-                  'flex items-center gap-3.5 rounded-2xl border p-3.5',
-                  selected
-                    ? 'border-gold-400/40 bg-gold-400/10'
-                    : 'border-cream-100/10 bg-night-950/45',
+                  'rounded-2xl border p-3.5',
+                  selected ? 'border-gold-400/40 bg-gold-400/10' : 'border-cream-100/10 bg-night-950/45',
                 )}
               >
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-cream-100/15">
-                  <CharacterArt character={c} />
+                <div className="flex items-center gap-3">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-cream-100/15">
+                    <CharacterArt character={c} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-black leading-snug text-cream-50">{c.name[lang]}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold text-cream-200/60">
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 font-black',
+                          RARITY_STYLE[c.rarity] ?? RARITY_STYLE.common,
+                        )}
+                      >
+                        {rarityLabel[c.rarity]}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        {t.fromLabel}: {c.homeWilaya}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-cream-50">{c.name[lang]}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-cream-200/60">
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 font-black',
-                        RARITY_STYLE[c.rarity] ?? RARITY_STYLE.common,
-                      )}
-                    >
-                      {rarityLabel[c.rarity]}
-                    </span>
-                    <span>
-                      {t.fromLabel}: {c.homeWilaya}
-                    </span>
-                  </p>
-                </div>
-                {owned ? (
-                  selected ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-2 text-xs font-black text-emerald-300">
-                      <Icon name="check" className="h-3.5 w-3.5" />
-                      {t.selectedCharLabel}
-                    </span>
+                <div className="mt-3">
+                  {owned ? (
+                    selected ? (
+                      <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-emerald-500/20 py-3! text-sm font-black text-emerald-300">
+                        <Icon name="check" className="h-4 w-4" />
+                        {t.selectedCharLabel}
+                      </span>
+                    ) : (
+                      <GhostButton
+                        onClick={() => onSelectCharacter(c.id)}
+                        className="w-full px-4! py-3! text-sm!"
+                      >
+                        {t.selectCharLabel}
+                      </GhostButton>
+                    )
                   ) : (
-                    <GhostButton
-                      onClick={() => onSelectCharacter(c.id)}
-                      className="shrink-0 px-4 py-2 text-sm"
-                    >
-                      {t.selectCharLabel}
-                    </GhostButton>
-                  )
-                ) : (
-                  <span className="shrink-0">
-                    {priceButton(price, busy === c.id, () => void buyCharacter(c.id))}
-                  </span>
-                )}
+                    priceButton(price, busy === c.id, () => void buyCharacter(c.id))
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
       </Panel>
 
-      <Panel className="p-5 sm:p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <Panel className="p-4 sm:p-5">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-black text-cream-100">
             <Icon name="dice" className="h-5 w-5 text-gold-400" />
             {t.shopDiceSkins}
           </h2>
           {equippedSkinId ? (
-            <GhostButton onClick={() => onEquipSkin(null)} className="px-3.5 py-1.5 text-xs">
+            <GhostButton onClick={() => onEquipSkin(null)} className="px-3.5! py-1.5! text-xs!">
               {t.unequipLabel}
             </GhostButton>
           ) : null}
         </div>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-3 min-[480px]:grid-cols-3">
           {DICE_SKINS.map(skinCard)}
         </ul>
       </Panel>
 
-      <Panel className="flex flex-wrap items-center justify-between gap-3 p-5">
-        <p className="flex max-w-xl items-start gap-2 text-sm leading-relaxed text-cream-200/75">
+      <Panel className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <p className="flex items-start gap-2 text-sm leading-relaxed text-cream-200/75">
           <Icon name="star" className="mt-0.5 h-4 w-4 shrink-0 text-gold-400" />
           {t.earnCoinsHint}
         </p>
-        <GoldButton onClick={onEarnCoins} className="px-5 py-2.5 text-sm">
+        <GoldButton onClick={onEarnCoins} className="w-full shrink-0 px-5! py-3! text-sm! sm:w-auto">
           {t.earnCoinsButton}
         </GoldButton>
       </Panel>
