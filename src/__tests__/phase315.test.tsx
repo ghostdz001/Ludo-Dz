@@ -10,10 +10,11 @@ import { Badge } from '../components/ui';
  * [icon | text flex-1 | CTA shrink-0], leaving ~90px for the text on
  * a 390px phone — title/badge/description wrapped word-per-line.
  * The description now spans the full card width and the CTA is a
- * full-width row of its own on narrow screens.
+ * own row under the text at natural width (Phase 3.16, per
+ * on-device feedback: the button should be normal, not wide).
  */
 describe('Phase 3.15 — modes card phone layout', () => {
-  it('keeps the description out of the squeezed title column and gives the CTA its own full-width row', () => {
+  it('keeps the description out of the squeezed title column and puts a normal-width CTA under the text', () => {
     render(<ModesScreen t={ar} onNavigate={vi.fn()} />);
     expect(screen.getByText(ar.modeLocalTitle)).toBeTruthy();
 
@@ -22,8 +23,8 @@ describe('Phase 3.15 — modes card phone layout', () => {
     expect(desc.closest('.min-w-0')).toBeNull();
 
     const cta = screen.getAllByRole('button', { name: new RegExp(ar.openSetup) })[0];
-    expect(cta.className).toContain('w-full');
-    expect(cta.className).toContain('sm:self-end');
+    expect(cta.className).toContain('self-start');
+    expect(cta.className).not.toContain('w-full');
   });
 
   it('badges never wrap their label word-per-line', () => {
