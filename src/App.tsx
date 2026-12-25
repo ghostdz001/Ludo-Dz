@@ -28,6 +28,8 @@ import {
   loadSettings,
   loadStats,
   loadDiceSkinState,
+  loadDailyMissions,
+  saveDailyMissions,
   saveDiceSkinState,
   type DiceSkinState,
   nextStatsAfterMatch,
@@ -52,6 +54,7 @@ import {
 import { LadderScreen } from './screens/LadderScreen';
 import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { ShopScreen } from './screens/ShopScreen';
+import { applyMatchToDaily, claimMission, type DailyMissionsState } from './lib/missions';
 import { getDiceSkin, priceForCharacter } from './data/shop';
 import { planPayment } from './lib/shop';
 import { OnlineScreen } from './screens/OnlineScreen';
@@ -64,7 +67,7 @@ import {
   type RoomTransport,
   type TransportStartOutcome,
 } from './online/transport';
-import { playClick } from './lib/sound';
+import { playClick, playWin, startBackgroundMusic, stopBackgroundMusic } from './lib/sound';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SELECTION,
@@ -110,7 +113,10 @@ export default function App() {
   const [stats, setStats] = useState<MatchStats>(() => loadStats());
   /* Phase 3.8: shop ownership (dice skins; characters live in selection). */
   const [skinState, setSkinState] = useState<DiceSkinState>(() => loadDiceSkinState());
+  /* Phase 3.10: daily missions progress + claimed rewards. */
+  const [daily, setDaily] = useState<DailyMissionsState>(() => loadDailyMissions());
   const statsRef = useRef(stats);
+  const dailyRef = useRef(daily);
   /* Phase 3.6: unlocked achievement ids + transient unlock toast. */
   const [achievements, setAchievements] = useState<string[]>(() => loadAchievements());
   const achievementsRef = useRef(achievements);
@@ -259,6 +265,42 @@ export default function App() {
   useEffect(() => {
     saveDiceSkinState(skinState);
   }, [skinState]);
+
+  /* Phase 3.10: persist daily missions + keep the claim ref in sync. */
+  useEffect(() => {
+    dailyRef.current = daily;
+    saveDailyMissions(daily);
+  }, [daily]);
+
+  /* Phase 3.10: background music follows the settings.music toggle;
+     the pad starts on the first tap after enabling (autoplay-safe). */
+  useEffect(() => {
+    if (!settings.music) {
+      stopBackgroundMusic();
+      return;
+    }
+    startBackgroundMusic();
+    const kick = () => startBackgroundMusic();
+    window.addEventListener('pointerdown', kick);
+    return () => window.removeEventListener('pointerdown', kick);
+  }, [settings.music]);
+
+  /** Phase 3.10: claim a completed daily mission → coins to the wallet. */
+  const handleClaimMission = useCallback(
+    (id: string) => {
+      const res = claimMission(dailyRef.current, id);
+      if (!res) return;
+      dailyRef.current = res.state;
+      setDaily(res.state);
+      const cur = statsRef.current;
+      const updated = { ...cur, wallet: cur.wallet + res.reward };
+      statsRef.current = updated;
+      setStats(updated);
+      saveStats(updated);
+      if (settings.sound) playWin();
+    },
+    [settings.sound],
+  );
 
   /** Phase 3.8: split payment — local wallet first, then online (server). */
   const purchaseWithCoins = useCallback(
@@ -528,6 +570,8 @@ export default function App() {
     statsRef.current = updated;
     setStats(updated);
     saveStats(updated);
+    /* Phase 3.10: fold the match into today's mission progress. */
+    setDaily((prev) => applyMatchToDaily(prev, result));
     /* Phase 3.6: evaluate achievements against the updated lifetime stats. */
     const fresh = evaluateAchievements(updated, achievementsRef.current);
     if (fresh.length > 0) {
@@ -612,6 +656,8 @@ export default function App() {
             onNavigate={navigate}
             hasSavedMatch={savedGame !== null && savedGame.phase !== 'finished'}
             onContinueMatch={handleContinueMatch}
+            daily={daily}
+            onClaimMission={handleClaimMission}
           />
         )}
         {screen === 'modes' && <ModesScreen t={t} onNavigate={navigate} onQuickMatch={startQuickPreset} />}

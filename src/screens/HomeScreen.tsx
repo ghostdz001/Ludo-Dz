@@ -9,6 +9,7 @@ import { EnvironmentArt } from '../components/EnvironmentArt';
 import { DzFlagStrip } from '../components/BrandLogo';
 import { Icon } from '../components/Icon';
 import { Badge, GoldButton, GhostButton, Panel } from '../components/ui';
+import { getDailyMissions, missionValue, type DailyMissionsState } from '../lib/missions';
 import { InstallAppButton } from '../components/InstallAppButton';
 import { cn } from '../lib/cn';
 
@@ -51,6 +52,8 @@ export function HomeScreen({
   onNavigate,
   hasSavedMatch = false,
   onContinueMatch,
+  daily = null,
+  onClaimMission,
 }: {
   t: Translations;
   lang?: Lang;
@@ -58,6 +61,9 @@ export function HomeScreen({
   onNavigate: (s: ScreenId) => void;
   hasSavedMatch?: boolean;
   onContinueMatch?: () => void;
+  /** Phase 3.10: today's missions state (card hidden when absent). */
+  daily?: DailyMissionsState | null;
+  onClaimMission?: (id: string) => void;
 }) {
   const modes = getModes(t);
   const features = [
@@ -145,6 +151,68 @@ export function HomeScreen({
           <InstallAppButton t={t} className="flex-1 py-3.5!" />
         </div>
       </section>
+
+      {/* ---------------- Daily missions (Phase 3.10) ---------------- */}
+      {daily && onClaimMission ? (
+        <section aria-label={t.missionsTitle} className="animate-fade-up dz-stagger-1 mx-auto w-full max-w-md">
+          <Panel className="p-4">
+            <div className="flex items-center gap-2">
+              <Icon name="target" className="h-5 w-5 text-gold-400" />
+              <h2 className="text-base font-black text-cream-50">{t.missionsTitle}</h2>
+            </div>
+            <p className="mt-1 text-xs font-bold text-cream-200/60">{t.missionsSub}</p>
+            <ul className="mt-3 space-y-2.5">
+              {getDailyMissions(daily.date).map((def) => {
+                const value = missionValue(daily, def);
+                const done = value >= def.target;
+                const claimed = daily.claimed.includes(def.id);
+                return (
+                  <li key={def.id} className="rounded-2xl border border-cream-100/10 bg-night-950/45 p-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-400/15 text-gold-300">
+                        <Icon name={def.icon} className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-black text-cream-50">{t[def.titleKey]}</p>
+                        <p className="truncate text-[11px] font-bold text-cream-200/60">
+                          {t[def.descKey].replace('{target}', String(def.target))}
+                        </p>
+                      </div>
+                      {claimed ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs font-black text-emerald-300">
+                          <Icon name="check" className="h-3.5 w-3.5" />
+                          {t.claimedLabel}
+                        </span>
+                      ) : done ? (
+                        <GoldButton
+                          onClick={() => onClaimMission(def.id)}
+                          className="shrink-0 px-3.5! py-2! text-xs!"
+                        >
+                          <Icon name="star" className="h-3.5 w-3.5" />
+                          {t.claimLabel} +{def.reward}
+                        </GoldButton>
+                      ) : (
+                        <span className="dz-ltr shrink-0 text-xs font-black text-cream-200/70">
+                          {value}/{def.target}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-cream-100/10">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all duration-500',
+                          done ? 'bg-emerald-400' : 'bg-[var(--theme-accent)]',
+                        )}
+                        style={{ width: `${(value / def.target) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </section>
+      ) : null}
 
       {/* ---------------- Feature chips ---------------- */}
       <ul className="flex flex-wrap items-center justify-center gap-2.5" aria-label={t.brandSub}>
