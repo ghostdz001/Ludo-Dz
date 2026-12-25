@@ -93,7 +93,7 @@ export function HomeScreen({
           {t.heroPhaseBadge}
         </Badge>
         <p className="mt-4 text-sm font-extrabold tracking-wide text-emerald-300">{t.heroWelcome}</p>
-        <h1 className="mt-1 text-6xl font-black leading-[1.1] tracking-tight sm:text-7xl">
+        <h1 className="mt-1 text-[clamp(2.75rem,15vw,3.75rem)] font-black leading-[1.1] tracking-tight sm:text-7xl">
           <span className="bg-gradient-to-b from-gold-300 via-gold-400 to-gold-500 bg-clip-text text-transparent">
             {t.brandName}
           </span>
@@ -106,7 +106,7 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Main actions ---------------- */}
-      <section className="animate-fade-up mx-auto flex w-full max-w-sm flex-col gap-3" aria-label={t.brandSub}>
+      <section className="animate-fade-up flex w-full flex-col gap-3" aria-label={t.brandSub}>
         {hasSavedMatch && onContinueMatch ? (
           <GoldButton onClick={onContinueMatch} className="dz-btn-shine w-full py-4! text-lg!">
             <Icon name="play" className="h-6 w-6" filled />
@@ -148,13 +148,15 @@ export function HomeScreen({
             <Icon name="trophy" className="h-5 w-5 text-gold-400" />
             {t.navLeaderboard}
           </GhostButton>
-          <InstallAppButton t={t} className="flex-1 py-3.5!" />
         </div>
+        {/* Phase 3.12: install lives on its own full-width row — the long
+            label wrapped into a tall block inside the 4-button row. */}
+        <InstallAppButton t={t} className="w-full py-3.5!" />
       </section>
 
       {/* ---------------- Daily missions (Phase 3.10) ---------------- */}
       {daily && onClaimMission ? (
-        <section aria-label={t.missionsTitle} className="animate-fade-up dz-stagger-1 mx-auto w-full max-w-md">
+        <section aria-label={t.missionsTitle} className="animate-fade-up dz-stagger-1 w-full">
           <Panel className="p-4">
             <div className="flex items-center gap-2">
               <Icon name="target" className="h-5 w-5 text-gold-400" />
@@ -287,7 +289,7 @@ export function HomeScreen({
       </section>
 
       {/* ---------------- Board preview ---------------- */}
-      <section className="animate-fade-up dz-stagger-2 mx-auto w-full max-w-md" aria-label={t.boardPreviewLabel}>
+      <section className="animate-fade-up dz-stagger-2 w-full" aria-label={t.boardPreviewLabel}>
         <Panel className="p-4 transition-transform duration-300 hover:rotate-[-0.4deg] sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-sm font-black text-cream-100">{t.boardPreviewLabel}</h2>

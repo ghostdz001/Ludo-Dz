@@ -79,6 +79,10 @@
 html {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  /* Phase 3.14: stop iOS Safari from auto-inflating text on rotation */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
   /* Phase 3.9: app feel — no pull-to-refresh / rubber-band scrolling */
   overscroll-behavior: none;
 }
@@ -86,6 +90,8 @@ html {
 body {
   background-color: var(--color-night-950);
   color: var(--color-cream-100);
+  /* Phase 3.14: vh fallback first for older engines without dvh */
+  min-height: 100vh;
   min-height: 100dvh;
   /* Phase 3.9: instant taps (no double-tap zoom delay), app-like */
   touch-action: manipulation;
@@ -530,4 +536,58 @@ body.ludo-locked {
 .dz-stagger-5 { animation-delay: .4s; animation-fill-mode: both; }
 @media (prefers-reduced-motion: reduce) {
   .dz-btn-shine::after { animation: none; }
+}
+
+/* ============================================================
+   Phase 3.14 — universal phone fit (320px foldables → large
+   phones/tablets, iOS + Android, old + new engines)
+   ============================================================ */
+
+/* Instant taps everywhere (no double-tap zoom delay on controls) */
+button, a, [role="button"] { touch-action: manipulation; }
+
+/* Fields without an explicit text-size utility get 16px on touch
+   devices, so iOS Safari never auto-zooms on focus. font-size
+   utilities (text-lg/xl on room-code fields) still win over base. */
+@layer base {
+  @media (pointer: coarse) {
+    input, select, textarea { font-size: 16px; }
+  }
+}
+
+/* Column height chain for engines without dvh (old WebViews) */
+.dz-app-col { min-height: 100vh; min-height: 100dvh; }
+
+/* Main inline padding lives here (safe-area aware). Side insets
+   only apply while the column is full-bleed (<480px); above that
+   the column is centered/framed and notches sit outside it. */
+.ludo-app-main {
+  padding-inline-start: 0.75rem;
+  padding-inline-end: 0.75rem;
+}
+@media (min-width: 640px) {
+  .ludo-app-main {
+    padding-inline-start: 1rem;
+    padding-inline-end: 1rem;
+  }
+}
+@media (max-width: 479px) {
+  .ludo-app-main {
+    padding-inline-start: max(0.75rem, env(safe-area-inset-right, 0px));
+    padding-inline-end: max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+/* Ultra-narrow screens (Galaxy Fold cover ~280-340px): compact the
+   in-board identity chips so names never squeeze the board. */
+@media (max-width: 340px) {
+  .ludo-board-chip {
+    gap: 6px;
+    padding: 3px 6px;
+    padding-inline-start: 3px;
+    border-radius: 12px;
+  }
+  .ludo-board-chip-avatar { width: 28px; height: 28px; }
+  .ludo-board-chip-name { font-size: 12px; }
+  .ludo-board-chip-sub { font-size: 10px; }
 }

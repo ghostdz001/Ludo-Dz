@@ -7,7 +7,7 @@ import { WEB_APP_MANIFEST } from '../lib/pwaManifest';
 /**
  * Phase 3.9 — mobile app shell: every screen lives in one centered
  * phone-width column with a bottom nav (no desktop sidebar), and the
- * PWA manifest is a portrait standalone app with install icons.
+ * PWA manifest is a standalone app (any orientation) with install icons.
  */
 
 describe('Phase 3.9 — app shell layout', () => {
@@ -25,9 +25,9 @@ describe('Phase 3.9 — app shell layout', () => {
 });
 
 describe('Phase 3.9 — PWA manifest', () => {
-  it('is a portrait standalone app with full icon set + shortcuts', () => {
+  it('is a standalone app for any orientation with full icon set + shortcuts', () => {
     expect(WEB_APP_MANIFEST.display).toBe('standalone');
-    expect(WEB_APP_MANIFEST.orientation).toBe('portrait');
+    expect(WEB_APP_MANIFEST.orientation).toBe('any');
     const sizes = (WEB_APP_MANIFEST.icons ?? []).map((i) => i.sizes);
     expect(sizes).toContain('192x192');
     expect(sizes).toContain('512x512');
