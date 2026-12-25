@@ -57,6 +57,8 @@ export interface MatchStats {
   matches: number;
   wins: number;
   points: number;
+  /** Phase 3.7M: spendable wallet for wagers (separate from ranking points). */
+  wallet: number;
   /** Phase 3.6: lifetime captures by the first human seat. */
   captures: number;
   /** Current consecutive wins by the first human seat. */
@@ -72,10 +74,15 @@ export interface LadderProgress {
   cleared: number;
 }
 
+/** Phase 3.7M: welcome wallet grant + allowed wager amounts. */
+export const STARTING_WALLET = 1000;
+export const STAKE_OPTIONS = [0, 50, 100, 250] as const;
+
 export const DEFAULT_STATS: MatchStats = {
   matches: 0,
   wins: 0,
   points: 0,
+  wallet: STARTING_WALLET,
   captures: 0,
   currentStreak: 0,
   bestStreak: 0,
@@ -85,6 +92,8 @@ export const DEFAULT_STATS: MatchStats = {
 export interface LocalMatchConfig {
   playerCount: 2 | 3 | 4;
   players: LocalPlayerConfig[];
+  /** Phase 3.7M: wager vs AI seats (0 = free); ignored in humans-only games. */
+  stake?: number;
 }
 
 /** Canonical seat order around the board (clockwise from green). */

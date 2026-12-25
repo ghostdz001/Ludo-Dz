@@ -83,6 +83,7 @@ function makeFakeTransport(history: ChatMessage[] = []) {
     setTournament: () => undefined,
     getScores: async () => ({ me: null, top: [] }),
     onScoresUpdated: () => () => undefined,
+  setStake: () => undefined,
   };
   return {
     transport,

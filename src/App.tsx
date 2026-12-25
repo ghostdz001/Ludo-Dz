@@ -72,6 +72,8 @@ import {
   type PlayerProfile,
   type ScreenId,
   type SelectionState,
+  STARTING_WALLET,
+  STAKE_OPTIONS,
 } from './lib/types';
 
 const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room', 'leaderboard'];
@@ -245,9 +247,12 @@ export default function App() {
   );
 
   /** Phase 3.6C: shared match launcher; ladderIndex=null for free matches. */
+  const pendingStakeRef = useRef(0);
+
   const launchMatch = useCallback(
     (players: LocalPlayerConfig[], ladderIndex: number | null) => {
       ladderStageRef.current = ladderIndex;
+      if (ladderIndex !== null) pendingStakeRef.current = 0;
       setMatchConfig(
         players.map((p) => ({
           color: p.color,
@@ -265,8 +270,28 @@ export default function App() {
   );
 
   const handleStartMatch = useCallback(
-    (players: LocalPlayerConfig[]) => launchMatch(players, null),
-    [launchMatch],
+    (players: LocalPlayerConfig[]) => {
+      /* Phase 3.7M: vs-AI wager — deduct now; the house pays double on a win. */
+      const hasAI = players.some((pl) => pl.kind === 'ai');
+      let stake = 0;
+      if (hasAI) {
+        const wanted = Number(localConfig.stake ?? 0);
+        stake = (STAKE_OPTIONS as readonly number[]).includes(wanted) ? wanted : 0;
+        const cur = statsRef.current;
+        let wallet = cur.wallet;
+        if (wallet <= 0) wallet = STARTING_WALLET; // welcome refill
+        if (wallet < stake) stake = 0;
+        if (stake > 0 || wallet !== cur.wallet) {
+          const updated = { ...cur, wallet: wallet - stake };
+          statsRef.current = updated;
+          setStats(updated);
+          saveStats(updated);
+        }
+      }
+      pendingStakeRef.current = stake;
+      launchMatch(players, null);
+    },
+    [launchMatch, localConfig],
   );
 
   /** Build LocalPlayerConfig rows for a seat plan (human = profile seat). */
@@ -413,7 +438,16 @@ export default function App() {
   }, []);
 
   const handleFinishMatch = useCallback((result: MatchResult) => {
-    const updated = nextStatsAfterMatch(statsRef.current, result);
+    let updated = nextStatsAfterMatch(statsRef.current, result);
+    /* Phase 3.7M: vs-AI wager payout (house pays double on a win). */
+    const pendingStake = pendingStakeRef.current;
+    if (pendingStake > 0) {
+      pendingStakeRef.current = 0;
+      const firstHuman = result.players.find((pl) => pl.kind === 'human');
+      if (firstHuman && result.winnerColor === firstHuman.color) {
+        updated = { ...updated, wallet: updated.wallet + pendingStake * 2 };
+      }
+    }
     statsRef.current = updated;
     setStats(updated);
     saveStats(updated);
@@ -575,6 +609,7 @@ export default function App() {
             unlockedIds={effectiveUnlocked}
             selectedCharacterId={selection.characterId}
             config={localConfig}
+            wallet={stats.wallet}
             onConfigChange={handleLocalConfig}
             onStartMatch={handleStartMatch}
             onNavigate={navigate}
@@ -635,6 +670,7 @@ export default function App() {
               onSoundChange={(v) => setSettings((prev) => ({ ...prev, sound: v }))}
               onSaveGame={handleSaveGame}
               onFinish={handleFinishMatch}
+              stake={pendingStakeRef.current}
               onExit={handleExitGame}
             />
           ) : (

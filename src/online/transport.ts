@@ -60,6 +60,8 @@ export interface MatchPayload {
   champion?: PlayerColor | null;
   /** Phase 3.7L: online points earned per colour on finished payloads. */
   pointsByColor?: Partial<Record<PlayerColor, number>> | null;
+  /** Phase 3.7M: total pot collected for this match (winner takes it). */
+  pot?: number | null;
   version: number;
   state: GameState;
   events: GameEvent[];
@@ -74,6 +76,7 @@ export interface ScoreEntry {
   points: number;
   wins: number;
   games: number;
+  wallet: number;
 }
 
 /** Phase 3.7L: leaderboard snapshot with the caller's own rank. */
@@ -113,6 +116,8 @@ export interface RoomTransport {
   spectate(code: string): Promise<{ ok: true; matchId: string } | { ok: false }>;
   /** Phase 3.7G: enable/disable knockout tournament (host, socket only). */
   setTournament(code: string, enabled: boolean): void;
+  /** Phase 3.7M: host sets the wager for upcoming matches (socket only). */
+  setStake(code: string, stake: number): void;
   /** Phase 3.7L: online leaderboard snapshot + live updates. */
   getScores(): Promise<ScoresPayload>;
   onScoresUpdated(cb: (top: ScoreEntry[]) => void): () => void;
@@ -206,6 +211,7 @@ export const localRoomTransport: RoomTransport = {
     return { ok: false };
   },
   setTournament: noop,
+  setStake: noop,
   async getScores() {
     return { me: null, top: [] };
   },

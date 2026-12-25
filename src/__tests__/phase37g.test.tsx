@@ -62,6 +62,7 @@ function makeFake({ room = null, payload = null }: FakeOpts = {}) {
     },
     getScores: async () => ({ me: null, top: [] }),
     onScoresUpdated: () => () => undefined,
+  setStake: () => undefined,
   };
   return { transport, sentTournament };
 }

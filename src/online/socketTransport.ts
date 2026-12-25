@@ -26,6 +26,7 @@ type MatchListener = (payload: MatchPayload) => void;
 
 interface ServerPublicRoom {
   tournament?: import('./rooms').TournamentInfo | null;
+  stake?: number;
   code: string;
   hostUserId: string;
   targetPlayers: number;
@@ -58,6 +59,7 @@ function toOnlineRoom(room: ServerPublicRoom): OnlineRoom {
     status: room.status,
     matchId: room.matchId ?? null,
     tournament: room.tournament ?? null,
+    stake: room.stake ?? 0,
     createdAt: room.createdAt,
     seats: room.seats.map((s) => ({
       userId: s.userId,
@@ -321,6 +323,13 @@ const socketRoomTransport: RoomTransport = {
     void ensureSocket()
       .timeout(4000)
       .emitWithAck('room:tournament', { code, enabled })
+      .catch(() => undefined);
+  },
+
+  setStake(code, stake) {
+    void ensureSocket()
+      .timeout(4000)
+      .emitWithAck('room:stake', { code, stake })
       .catch(() => undefined);
   },
 

@@ -37,6 +37,8 @@ export interface ScoreEntry {
   points: number;
   wins: number;
   games: number;
+  /** Phase 3.7M: spendable wallet (wagers), separate from ranking points. */
+  wallet: number;
   updatedAt: number;
 }
 

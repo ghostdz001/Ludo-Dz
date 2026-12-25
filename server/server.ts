@@ -108,6 +108,9 @@ interface ServerMatch {
   missingSince: Partial<Record<PlayerColor, number>>;
   /** Tournament leg this match belongs to (undefined = friendly match). */
   leg?: TournamentLeg;
+  /** Phase 3.7M wagering: room stake snapshot + collected pot. */
+  stake?: number;
+  pot?: number;
 }
 
 export interface ChatMessage {
@@ -137,7 +140,41 @@ let matchCounter = 0;
  *  presented on later connections, so knowing a userId alone no longer
  *  allows impersonation. (Real accounts/OAuth remain future work.) */
 const userTokens = new Map<string, string>();
+const STARTING_WALLET = 1000;
+const STAKE_OPTIONS: readonly number[] = [0, 50, 100, 250];
+
 const scores = new Map<string, ScoreEntry>();
+
+/** Phase 3.7M: make sure a player has a wallet (welcome grant / refill at 0). */
+function ensureWallet(userId: string, name: string): ScoreEntry {
+  let e = scores.get(userId);
+  if (!e) {
+    e = { name: name || userId, points: 0, wins: 0, games: 0, wallet: STARTING_WALLET, updatedAt: Date.now() };
+    scores.set(userId, e);
+  } else if (e.wallet <= 0) {
+    e.wallet = STARTING_WALLET;
+    e.updatedAt = Date.now();
+  }
+  return e;
+}
+
+/** Phase 3.7M: collect the room stake from every human seat at launch. */
+function collectStakes(match: ServerMatch): void {
+  const room = rooms.get(match.roomCode);
+  const stake = room?.stake ?? 0;
+  match.stake = stake;
+  match.pot = 0;
+  if (stake <= 0) return;
+  for (const input of match.inputs) {
+    const uid = match.seatUserByColor[input.color];
+    if (!uid) continue;
+    const entry = ensureWallet(uid, input.name);
+    if (entry.wallet >= stake) {
+      entry.wallet -= stake;
+      match.pot = (match.pot ?? 0) + stake;
+    }
+  }
+}
 
 /** Phase 3.7L: leaderboard rows, best first (points, then wins, then name). */
 function topScores(limit = 20): Array<ScoreEntry & { userId: string }> {
@@ -148,12 +185,13 @@ function topScores(limit = 20): Array<ScoreEntry & { userId: string }> {
 }
 
 function awardScore(userId: string, name: string, pts: number, isWin: boolean): void {
-  const prev = scores.get(userId) ?? { name, points: 0, wins: 0, games: 0, updatedAt: 0 };
+  const prev = scores.get(userId) ?? { name, points: 0, wins: 0, games: 0, wallet: STARTING_WALLET, updatedAt: 0 };
   scores.set(userId, {
     name: name || prev.name,
     points: prev.points + Math.max(0, Math.floor(pts)),
     wins: prev.wins + (isWin ? 1 : 0),
     games: prev.games + 1,
+    wallet: prev.wallet ?? STARTING_WALLET,
     updatedAt: Date.now(),
   });
 }
@@ -280,6 +318,10 @@ async function loadPersisted(): Promise<void> {
         points: Math.max(0, Math.floor(Number(e.points) || 0)),
         wins: Math.max(0, Math.floor(Number(e.wins) || 0)),
         games: Math.max(0, Math.floor(Number(e.games) || 0)),
+        wallet:
+          typeof e.wallet === 'number' && Number.isFinite(e.wallet) && e.wallet >= 0
+            ? Math.floor(e.wallet)
+            : STARTING_WALLET,
         updatedAt: Number(e.updatedAt) || Date.now(),
       });
     }
@@ -377,6 +419,7 @@ function publicRoom(room: ServerRoom) {
     createdAt: room.createdAt,
     seats: room.seats.map((s) => ({ ...s })),
     tournament: room.tournament ?? null,
+    stake: room.stake ?? 0,
   };
 }
 
@@ -387,7 +430,7 @@ function broadcastRoom(room: ServerRoom): void {
 function matchPayload(
   match: ServerMatch,
   events: GameEvent[],
-  extra?: { nextMatchId?: string; champion?: PlayerColor | null; pointsByColor?: Partial<Record<PlayerColor, number>> | null },
+  extra?: { nextMatchId?: string; champion?: PlayerColor | null; pointsByColor?: Partial<Record<PlayerColor, number>> | null; pot?: number | null },
 ) {
   return {
     matchId: match.id,
@@ -395,6 +438,7 @@ function matchPayload(
     nextMatchId: extra?.nextMatchId ?? null,
     champion: extra?.champion ?? null,
     pointsByColor: extra?.pointsByColor ?? null,
+    pot: extra?.pot ?? null,
     version: match.version,
     state: match.state,
     events,
@@ -496,6 +540,7 @@ function createLegMatch(room: ServerRoom, plan: RoomStartSeat[], leg?: Tournamen
 
 /** Announce a created match to the room and start driving it. */
 function launchLeg(room: ServerRoom, match: ServerMatch): void {
+  collectStakes(match);
   room.status = 'playing';
   room.matchId = match.id;
   if (room.tournament && match.leg) {
@@ -568,6 +613,17 @@ function commitTransition(match: ServerMatch, result: ApplyResult): void {
       pointsByColor[input.color] = pts;
       awardScore(uid, input.name, pts, isWin);
     }
+    // Phase 3.7M: the winner takes the collected pot (if a human).
+    const pot = match.pot ?? 0;
+    if (pot > 0) {
+      const wUid = match.seatUserByColor[winnerColor];
+      const wInput = match.inputs.find((x) => x.color === winnerColor);
+      if (wUid && wInput) {
+        const entry = ensureWallet(wUid, wInput.name);
+        entry.wallet += pot;
+        entry.updatedAt = Date.now();
+      }
+    }
     io.emit('scores:updated', { top: topScores() });
 
     io.to(`room:${match.roomCode}`).emit('match:finished', {
@@ -575,6 +631,7 @@ function commitTransition(match: ServerMatch, result: ApplyResult): void {
         nextMatchId: nextMatch?.id,
         champion,
         pointsByColor,
+        pot,
       }),
       result,
     });
@@ -912,6 +969,22 @@ io.on('connection', (socket) => {
       room.tournament = null;
     }
     reply({ ok: true });
+    broadcastRoom(room);
+    persistSoon();
+  });
+
+  /* Phase 3.7M: host sets the wager for upcoming matches. */
+  safeOn(socket, 'room:stake', (payload: { code?: string; stake?: number }, ack?: Ack) => {
+    const reply = (d: unknown) => ack?.(d);
+    const userId = getUserId(socket);
+    const room = payload?.code ? rooms.get(payload.code) : undefined;
+    if (!userId || !room) return reply({ ok: false, error: 'not-found' });
+    if (!isHost(room, userId)) return reply({ ok: false, error: 'not-host' });
+    if (room.status === 'playing') return reply({ ok: false, error: 'already-playing' });
+    const stake = Number(payload?.stake ?? 0);
+    if (!STAKE_OPTIONS.includes(stake)) return reply({ ok: false, error: 'bad-stake' });
+    room.stake = stake;
+    reply({ ok: true, stake });
     broadcastRoom(room);
     persistSoon();
   });

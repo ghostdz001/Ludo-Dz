@@ -8,6 +8,8 @@ import {
   type LocalMatchConfig,
   type PlayerColor,
   DEFAULT_STATS,
+  STARTING_WALLET,
+  STAKE_OPTIONS,
   type LadderProgress,
   type MatchStats,
   type PlayerProfile,
@@ -87,6 +89,7 @@ export function loadLocalConfig(): LocalMatchConfig {
       characterId:
         typeof pl.characterId === 'string' && isValidCharacterId(pl.characterId) ? pl.characterId : undefined,
     }));
+    parsed.stake = (STAKE_OPTIONS as readonly number[]).includes(parsed.stake as number) ? parsed.stake : 0;
     return parsed;
   } catch {
     return defaultLocalConfig(4);
@@ -128,6 +131,10 @@ export function loadStats(): MatchStats {
     matches: num(merged.matches),
     wins: num(merged.wins),
     points: num(merged.points),
+    wallet:
+      typeof merged.wallet === 'number' && Number.isFinite(merged.wallet) && merged.wallet >= 0
+        ? Math.floor(merged.wallet)
+        : STARTING_WALLET,
     captures: num(merged.captures),
     currentStreak: num(merged.currentStreak),
     bestStreak: num(merged.bestStreak),
@@ -161,6 +168,7 @@ export function nextStatsAfterMatch(prev: MatchStats, result: MatchResult): Matc
     captures: prev.captures + (firstHuman ? Math.max(0, firstHuman.captures) : 0),
     currentStreak,
     bestStreak: Math.max(prev.bestStreak, currentStreak),
+    wallet: prev.wallet,
     fastestWinMs,
   };
 }

@@ -89,7 +89,7 @@ export function LeaderboardScreen({
               <p className="text-xs font-bold text-cream-200/60">{t.pointsLabel}</p>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-center">
+          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-night-950/50 px-2 py-2.5">
               <p className="font-black text-cream-50">
                 <span className="dz-ltr">{me.wins}</span>
@@ -101,6 +101,12 @@ export function LeaderboardScreen({
                 <span className="dz-ltr">{me.games}</span>
               </p>
               <p className="text-[11px] font-bold text-cream-200/60">{t.gamesLabel}</p>
+            </div>
+            <div className="rounded-xl bg-gold-400/15 px-2 py-2.5">
+              <p className="font-black text-gold-300">
+                <span className="dz-ltr">{me.wallet.toLocaleString()}</span>
+              </p>
+              <p className="text-[11px] font-bold text-gold-300/70">{t.myCoinsLabel}</p>
             </div>
           </div>
         </Panel>

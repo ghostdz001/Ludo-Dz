@@ -58,6 +58,7 @@ function makeFake({ room = null, payload = null, scores = { me: null, top: [] } 
     setTournament: () => undefined,
     getScores: async () => scores,
     onScoresUpdated: () => () => undefined,
+  setStake: () => undefined,
   };
   return { transport };
 }
@@ -108,11 +109,11 @@ beforeEach(() => {
 describe('Phase 3.7L — leaderboard screen', () => {
   it('renders ranked rows, my card and the "you" highlight', async () => {
     const scores: ScoresPayload = {
-      me: { userId: USER, name: 'Host', points: 250, wins: 2, games: 5, rank: 2 },
+      me: { userId: USER, name: 'Host', points: 250, wins: 2, games: 5, rank: 2, wallet: 1500 },
       top: [
-        { userId: 'u9', name: 'ChampionZ', points: 400, wins: 4, games: 6 },
-        { userId: USER, name: 'Host', points: 250, wins: 2, games: 5 },
-        { userId: 'u2', name: 'Guest2', points: 90, wins: 1, games: 3 },
+        { userId: 'u9', name: 'ChampionZ', points: 400, wins: 4, games: 6, wallet: 2000 },
+        { userId: USER, name: 'Host', points: 250, wins: 2, games: 5, wallet: 1500 },
+        { userId: 'u2', name: 'Guest2', points: 90, wins: 1, games: 3, wallet: 800 },
       ],
     };
     const fake = makeFake({ scores });
@@ -141,7 +142,7 @@ describe('Phase 3.7L — points chips', () => {
   it('lobby shows my points chip when I have scored', async () => {
     const fake = makeFake({
       room: fourSeatRoom(),
-      scores: { me: { userId: USER, name: 'Host', points: 250, wins: 2, games: 5, rank: 2 }, top: [] },
+      scores: { me: { userId: USER, name: 'Host', points: 250, wins: 2, games: 5, rank: 2, wallet: 1500 }, top: [] },
     });
     render(
       <RoomLobbyScreen
@@ -154,7 +155,8 @@ describe('Phase 3.7L — points chips', () => {
       />,
     );
     await waitFor(() => expect(screen.getByText(new RegExp(ar.myPointsLabel))).toBeTruthy());
-    expect(screen.getByText('250')).toBeTruthy();
+    expect(screen.getAllByText('250').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/1,500/)).toBeTruthy();
   });
 
   it('winner screen shows my earned points chip', async () => {
