@@ -114,3 +114,14 @@ export function playWin(): void {
   });
   [523, 659, 784, 1047].forEach((f) => tone(f, f, 0.7, 'triangle', 0.09, 0.88));
 }
+
+/** Phase 3.7J: extra-bright "ta-da!" when the dice settles on a 6. */
+export function playSixCelebration(): void {
+  tone(261.63, 261.63, 0.34, 'sine', 0.11, 0); // C4 body
+  tone(523.25, 523.25, 0.22, 'triangle', 0.16, 0); // C5
+  tone(659.25, 659.25, 0.22, 'triangle', 0.16, 0.07); // E5
+  tone(783.99, 783.99, 0.24, 'triangle', 0.17, 0.14); // G5
+  tone(1046.5, 1046.5, 0.4, 'triangle', 0.18, 0.21); // C6
+  tone(1567.98, 1567.98, 0.3, 'sine', 0.06, 0.28); // G6 sparkle
+  tone(2093, 2093, 0.36, 'sine', 0.05, 0.34); // C7 sparkle
+}

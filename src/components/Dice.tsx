@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
-import { playSixCelebration } from '../lib/sounds';
+import { playDice, playSixCelebration } from '../lib/sound';
 
 const PIPS: Record<number, string[]> = {
   1: ['center'],
@@ -63,6 +63,8 @@ export function Dice({
   value,
   rolling = false,
   disabled = false,
+  soundEnabled = true,
+  playRollSound = false,
   label,
   hint,
   onClick,
@@ -71,6 +73,14 @@ export function Dice({
   value: number | null;
   rolling?: boolean;
   disabled?: boolean;
+  /** Master gate for dice sounds (mirrors the user's sound setting). */
+  soundEnabled?: boolean;
+  /**
+   * Play the rattling roll sound on roll start. Local games already
+   * rattle via useLudoGame, so this defaults off; the remote screen
+   * (silent otherwise) turns it on.
+   */
+  playRollSound?: boolean;
   label: string;
   /** Accessible hint appended to the aria-label (drag instruction). */
   hint?: string;
@@ -102,11 +112,15 @@ export function Dice({
     }
   }, [rolling]);
 
-  /* Phase 3.7J: celebrate a settled 6 with a synthesized jingle. */
+  /* Phase 3.7J/K: roll rattle on start (remote only), six jingle on settle. */
   useEffect(() => {
-    if (wasRollingRef.current && !rolling && value === 6) playSixCelebration();
+    if (soundEnabled && playRollSound && !wasRollingRef.current && rolling) {
+      playDice();
+    } else if (soundEnabled && wasRollingRef.current && !rolling && value === 6) {
+      playSixCelebration();
+    }
     wasRollingRef.current = rolling;
-  }, [rolling, value]);
+  }, [rolling, value, soundEnabled, playRollSound]);
 
   useEffect(() => () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));

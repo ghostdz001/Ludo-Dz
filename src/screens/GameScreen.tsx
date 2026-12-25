@@ -392,6 +392,7 @@ export function GameScreen({
                   disabled={!game.canRoll}
                   label={t.diceLabel}
                   hint={t.diceDragHint}
+                  soundEnabled={sound}
                   onClick={game.canRoll ? game.roll : undefined}
                 />
               </div>

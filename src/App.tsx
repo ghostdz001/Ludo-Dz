@@ -606,6 +606,7 @@ export default function App() {
               myUserId={transport.sessionUserId()}
               isHost={remoteMatch.isHost}
               reducedMotion={settings.reducedMotion}
+              sound={settings.sound}
               onFinish={handleFinishMatch}
               onNextMatch={handleNextMatch}
               onExit={exitRemoteMatch}

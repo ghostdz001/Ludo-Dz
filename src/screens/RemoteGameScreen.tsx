@@ -17,6 +17,7 @@ import { GhostButton, GoldButton, Panel, PrimaryButton } from '../components/ui'
 import { cn } from '../lib/cn';
 import { boardIdentitySlots, type BoardIdentitySlot } from './GameScreen';
 import { useRemoteMatch } from '../online/useRemoteMatch';
+import { useRemoteGameSounds } from '../lib/useRemoteGameSounds';
 import { useRoomChat } from '../online/useRoomChat';
 import { RoomChat } from '../components/RoomChat';
 import type { MatchPayload, RoomTransport } from '../online/transport';
@@ -56,6 +57,8 @@ export interface RemoteGameScreenProps {
   myUserId: string;
   isHost: boolean;
   reducedMotion: boolean;
+  /** Mirrors the global sound setting (Phase 3.7K). */
+  sound?: boolean;
   onFinish: (result: MatchResult) => void;
   /** Phase 3.7G: called with the finished payload when a tournament next leg is queued. */
   onNextMatch?: (payload: MatchPayload) => void;
@@ -71,6 +74,7 @@ export function RemoteGameScreen({
   myUserId,
   isHost,
   reducedMotion,
+  sound = true,
   onFinish,
   onNextMatch,
   onExit,
@@ -95,6 +99,8 @@ export function RemoteGameScreen({
   const [animToken, setAnimToken] = useState<AnimToken | null>(null);
   const [captureFlash, setCaptureFlash] = useState<number | null>(null);
   const [lastMoved, setLastMoved] = useState<{ color: PlayerColor; tokenIndex: number } | null>(null);
+  /* Phase 3.7K: online sound cues (local games already sound via useLudoGame). */
+  useRemoteGameSounds({ enabled: sound, messageKey: remote.messageKey, lastMoved, finished: result !== null });
   const timers = useRef<number[]>([]);
 
   const myColor: PlayerColor | null = useMemo(() => {
@@ -472,6 +478,8 @@ export function RemoteGameScreen({
                         disabled={!canRoll}
                         label={t.diceLabel}
                         hint={t.diceDragHint}
+                        soundEnabled={sound}
+                        playRollSound
                         onClick={canRoll ? handleRoll : undefined}
                       />
                     </div>
