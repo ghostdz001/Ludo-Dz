@@ -93,7 +93,7 @@ export function HomeScreen({
           {t.heroPhaseBadge}
         </Badge>
         <p className="mt-4 text-sm font-extrabold tracking-wide text-emerald-300">{t.heroWelcome}</p>
-        <h1 className="mt-1 text-6xl font-black leading-[1.1] tracking-tight sm:text-7xl">
+        <h1 className="mt-1 text-[clamp(2.75rem,15vw,3.75rem)] font-black leading-[1.1] tracking-tight sm:text-7xl">
           <span className="bg-gradient-to-b from-gold-300 via-gold-400 to-gold-500 bg-clip-text text-transparent">
             {t.brandName}
           </span>

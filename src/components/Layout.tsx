@@ -77,16 +77,16 @@ export function Layout({
         aria-hidden="true"
       />
 
-      <div className="dz-surface2 relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col sm:border-x sm:shadow-dz-card">
+      <div className="dz-surface2 dz-app-col relative mx-auto flex min-h-dvh w-full max-w-[30rem] flex-col sm:max-w-[34rem] sm:border-x sm:shadow-dz-card">
         {/* App top bar (all screen sizes) */}
         <header className="dz-bar ludo-app-mobileheader sticky top-0 z-30 flex items-center justify-between gap-3 dz-safe-top border-b border-cream-100/10 px-4 pb-3 backdrop-blur">
-          <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="text-start">
+          <button type="button" onClick={() => go('home')} aria-label={t.brandSub} className="min-w-0 text-start">
             <BrandWordmark t={t} compact />
           </button>
           <button
             type="button"
             onClick={() => go('profile')}
-            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xs font-black text-night-900"
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xs font-black text-night-900"
             aria-label={t.navProfile}
           >
             {initials(profileName)}
@@ -110,12 +110,12 @@ export function Layout({
           </div>
         ) : null}
 
-        <main className="ludo-app-main flex-1 px-3 pb-28 pt-5 sm:px-4">{children}</main>
+        <main className="ludo-app-main flex-1 pb-28 pt-5">{children}</main>
       </div>
 
       {/* Bottom navigation — fixed inside the same phone column */}
       <nav
-        className="dz-bar ludo-app-bottomnav fixed bottom-0 left-1/2 z-40 w-full max-w-[30rem] -translate-x-1/2 border-x border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="dz-bar ludo-app-bottomnav fixed bottom-0 left-1/2 z-40 w-full max-w-[30rem] -translate-x-1/2 border-x border-t border-cream-100/10 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:max-w-[34rem]"
         aria-label={t.brandName}
       >
         <DzFlagStrip className="h-1 rounded-none opacity-80" />
@@ -129,11 +129,11 @@ export function Layout({
                 onClick={() => go(item.id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center gap-1 px-0.5 py-2 text-[10px] font-bold transition',
+                  'flex min-w-0 flex-col items-center gap-1 px-0.5 py-2 text-[9px] font-bold leading-tight transition min-[360px]:text-[10px] min-[430px]:text-[11px]',
                   active ? 'text-[var(--theme-accent)]' : 'text-cream-200/70 hover:text-cream-50',
                 )}
               >
-                <span className={cn('grid h-8 w-10 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
+                <span className={cn('grid h-8 w-full max-w-10 place-items-center rounded-xl', active && 'bg-[var(--theme-primary)]/25')}>
                   <Icon name={item.icon} className="h-5 w-5" />
                 </span>
                 <span className="max-w-full truncate">{item.label}</span>

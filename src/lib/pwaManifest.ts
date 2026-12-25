@@ -15,7 +15,7 @@ export const WEB_APP_MANIFEST: Partial<ManifestOptions> = {
   start_url: '/',
   scope: '/',
   display: 'standalone',
-  orientation: 'portrait',
+  orientation: 'any',
   categories: ['games', 'entertainment'],
   background_color: '#06231A',
   theme_color: '#06231A',

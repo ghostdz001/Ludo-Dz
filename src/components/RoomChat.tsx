@@ -109,7 +109,7 @@ export function RoomChat({
           placeholder={t.chatPlaceholder}
           maxLength={280}
           aria-label={t.chatPlaceholder}
-          className="min-w-0 flex-1 rounded-xl border border-cream-100/15 bg-night-950/70 px-3 py-2 text-sm font-semibold text-cream-50 placeholder:text-cream-200/35 focus:border-gold-400 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-cream-100/15 bg-night-950/70 px-3 py-2 text-base font-semibold text-cream-50 placeholder:text-cream-200/35 focus:border-gold-400 focus:outline-none"
         />
         <button
           type="submit"
