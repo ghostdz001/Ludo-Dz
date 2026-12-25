@@ -81,6 +81,10 @@ function makeFakeTransport(initial: MatchPayload) {
     requestChatHistory: () => undefined,
     spectate: async () => ({ ok: true as const, matchId: 'match-37c' }),
     setTournament: () => undefined,
+    getScores: async () => ({ me: null, top: [] }),
+    onScoresUpdated: () => () => undefined,
+  setStake: () => undefined,
+  spendWallet: async () => ({ ok: false }),
   };
   return {
     transport,

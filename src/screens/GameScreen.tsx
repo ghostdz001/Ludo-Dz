@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { Translations } from '../i18n/translations';
 import type { GameSpeed, Lang, PlayerColor } from '../lib/types';
 import { getCharacterById, type GameCharacter } from '../data/characters';
+import type { DiceSkinDef } from '../data/shop';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { finishedCount } from '../game/engine';
@@ -100,6 +101,8 @@ export function GameScreen({
   onSoundChange,
   onSaveGame,
   onFinish,
+  stake = 0,
+  diceSkin = null,
   onExit,
 }: {
   t: Translations;
@@ -115,6 +118,10 @@ export function GameScreen({
   onSaveGame: (state: GameState | null) => void;
   onFinish: (result: MatchResult) => void;
   /** discard=true clears the saved match before leaving. */
+  /** Phase 3.7M: wagered coins vs AI at match start (0 = free). */
+  stake?: number;
+  /** Phase 3.8: equipped shop dice skin (overrides theme dice colors). */
+  diceSkin?: DiceSkinDef | null;
   onExit: (discard: boolean) => void;
 }) {
   const [paused, setPaused] = useState(false);
@@ -143,6 +150,7 @@ export function GameScreen({
   const { state, current } = game;
   const winner = result ? state.players.find((p) => p.color === result.winnerColor) : null;
   const winnerChar = winner ? getCharacterById(winner.characterId ?? 'fares-alger') : null;
+  const firstHumanWon = Boolean(result) && state.players.find((pl) => pl.kind === 'human')?.color === result?.winnerColor;
 
   /* In-board identities + active player's character theme (Phase 3.5A.1). */
   const identitySlots = boardIdentitySlots(state.players, state.currentPlayerIndex);
@@ -292,6 +300,18 @@ export function GameScreen({
           <p className="text-3xl font-black text-cream-50">{winner.name}</p>
           <p className="mt-1 text-sm font-bold text-cream-200/70">{winnerChar.name[lang]}</p>
 
+          {stake > 0 ? (
+            <p
+              className={
+                firstHumanWon
+                  ? 'mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-3.5 py-1.5 text-sm font-black text-night-900 shadow-dz-pop'
+                  : 'mt-3 inline-flex items-center gap-1.5 rounded-full bg-dzred-500/15 px-3.5 py-1.5 text-sm font-black text-red-300'
+              }
+            >
+              <Icon name="star" className="h-4 w-4" />
+              {firstHumanWon ? `+${stake * 2} ${t.coinsLabel}` : `-${stake} ${t.coinsLabel}`}
+            </p>
+          ) : null}
           <div className="mt-6 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50"><span className="dz-ltr">{formatDuration(result.durationMs)}</span></p>
@@ -381,8 +401,8 @@ export function GameScreen({
               <div
                 style={
                   {
-                    '--theme-dice-bg': activeTheme.diceBg,
-                    '--theme-dice-dot': activeTheme.diceDot,
+                    '--theme-dice-bg': diceSkin?.bg ?? activeTheme.diceBg,
+                    '--theme-dice-dot': diceSkin?.dot ?? activeTheme.diceDot,
                   } as CSSProperties
                 }
               >
@@ -392,6 +412,7 @@ export function GameScreen({
                   disabled={!game.canRoll}
                   label={t.diceLabel}
                   hint={t.diceDragHint}
+                  soundEnabled={sound}
                   onClick={game.canRoll ? game.roll : undefined}
                 />
               </div>

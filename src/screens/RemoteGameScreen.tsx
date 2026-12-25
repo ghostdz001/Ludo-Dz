@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Translations } from '../i18n/translations';
 import type { Lang, PlayerColor } from '../lib/types';
 import { getCharacterById } from '../data/characters';
+import type { DiceSkinDef } from '../data/shop';
 import { buildTheme } from '../lib/theme';
 import { PLAYER_HEX } from '../game/constants';
 import { legalMoves } from '../game/engine';
@@ -17,6 +18,7 @@ import { GhostButton, GoldButton, Panel, PrimaryButton } from '../components/ui'
 import { cn } from '../lib/cn';
 import { boardIdentitySlots, type BoardIdentitySlot } from './GameScreen';
 import { useRemoteMatch } from '../online/useRemoteMatch';
+import { useRemoteGameSounds } from '../lib/useRemoteGameSounds';
 import { useRoomChat } from '../online/useRoomChat';
 import { RoomChat } from '../components/RoomChat';
 import type { MatchPayload, RoomTransport } from '../online/transport';
@@ -56,6 +58,10 @@ export interface RemoteGameScreenProps {
   myUserId: string;
   isHost: boolean;
   reducedMotion: boolean;
+  /** Mirrors the global sound setting (Phase 3.7K). */
+  sound?: boolean;
+  /** Phase 3.8: equipped shop dice skin (overrides theme dice colors). */
+  diceSkin?: DiceSkinDef | null;
   onFinish: (result: MatchResult) => void;
   /** Phase 3.7G: called with the finished payload when a tournament next leg is queued. */
   onNextMatch?: (payload: MatchPayload) => void;
@@ -71,6 +77,8 @@ export function RemoteGameScreen({
   myUserId,
   isHost,
   reducedMotion,
+  sound = true,
+  diceSkin = null,
   onFinish,
   onNextMatch,
   onExit,
@@ -95,6 +103,8 @@ export function RemoteGameScreen({
   const [animToken, setAnimToken] = useState<AnimToken | null>(null);
   const [captureFlash, setCaptureFlash] = useState<number | null>(null);
   const [lastMoved, setLastMoved] = useState<{ color: PlayerColor; tokenIndex: number } | null>(null);
+  /* Phase 3.7K: online sound cues (local games already sound via useLudoGame). */
+  useRemoteGameSounds({ enabled: sound, messageKey: remote.messageKey, lastMoved, finished: result !== null });
   const timers = useRef<number[]>([]);
 
   const myColor: PlayerColor | null = useMemo(() => {
@@ -365,6 +375,18 @@ export function RemoteGameScreen({
             </p>
           ) : null}
 
+          {myColor && payload?.pointsByColor?.[myColor] ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-3.5 py-1.5 text-sm font-black text-night-900 shadow-dz-pop">
+              <Icon name="trophy" className="h-4 w-4" />
+              +{payload.pointsByColor[myColor]} {t.pointsLabel}
+            </p>
+          ) : null}
+          {payload?.pot && payload.pot > 0 && winner.color === myColor ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-3.5 py-1.5 text-sm font-black text-night-900 shadow-dz-pop">
+              <Icon name="star" className="h-4 w-4" />
+              +{payload.pot} {t.coinsLabel}
+            </p>
+          ) : null}
           <div className="mt-6 grid grid-cols-3 gap-3 text-center">
             <div className="rounded-2xl border border-cream-100/10 bg-night-950/50 px-2 py-3.5">
               <p className="text-xl font-black text-cream-50">
@@ -461,8 +483,8 @@ export function RemoteGameScreen({
                     <div
                       style={
                         {
-                          '--theme-dice-bg': activeTheme.diceBg,
-                          '--theme-dice-dot': activeTheme.diceDot,
+                          '--theme-dice-bg': diceSkin?.bg ?? activeTheme.diceBg,
+                          '--theme-dice-dot': diceSkin?.dot ?? activeTheme.diceDot,
                         } as CSSProperties
                       }
                     >
@@ -472,6 +494,8 @@ export function RemoteGameScreen({
                         disabled={!canRoll}
                         label={t.diceLabel}
                         hint={t.diceDragHint}
+                        soundEnabled={sound}
+                        playRollSound
                         onClick={canRoll ? handleRoll : undefined}
                       />
                     </div>

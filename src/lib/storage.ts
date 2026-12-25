@@ -1,3 +1,4 @@
+import { DICE_SKINS } from '../data/shop';
 import {
   DEFAULT_PROFILE,
   DEFAULT_SELECTION,
@@ -8,6 +9,8 @@ import {
   type LocalMatchConfig,
   type PlayerColor,
   DEFAULT_STATS,
+  STARTING_WALLET,
+  STAKE_OPTIONS,
   type LadderProgress,
   type MatchStats,
   type PlayerProfile,
@@ -15,6 +18,8 @@ import {
 } from './types';
 import type { GameState, MatchResult } from '../game/types';
 import { isValidCharacterId } from '../data/characters';
+
+const DICE_SKIN_IDS = DICE_SKINS.map((s) => s.id);
 
 const KEYS = {
   settings: 'ludo-dz:settings:v1',
@@ -25,6 +30,7 @@ const KEYS = {
   savedGame: 'ludo-dz:saved-game:v1',
   achievements: 'ludo-dz:achievements:v1',
   ladder: 'ludo-dz:ladder:v1',
+  diceSkin: 'ludo-dz:dice-skin:v1',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -87,6 +93,7 @@ export function loadLocalConfig(): LocalMatchConfig {
       characterId:
         typeof pl.characterId === 'string' && isValidCharacterId(pl.characterId) ? pl.characterId : undefined,
     }));
+    parsed.stake = (STAKE_OPTIONS as readonly number[]).includes(parsed.stake as number) ? parsed.stake : 0;
     return parsed;
   } catch {
     return defaultLocalConfig(4);
@@ -121,6 +128,35 @@ export function saveSelection(selection: SelectionState): void {
   writeJson(KEYS.selection, selection);
 }
 
+/** Phase 3.8: owned/equipped dice skins (shop purchases). */
+export interface DiceSkinState {
+  owned: string[];
+  equipped: string | null;
+}
+
+export const DEFAULT_DICE_SKIN_STATE: DiceSkinState = { owned: [], equipped: null };
+
+export function loadDiceSkinState(): DiceSkinState {
+  try {
+    const raw = window.localStorage.getItem(KEYS.diceSkin);
+    if (!raw) return { ...DEFAULT_DICE_SKIN_STATE };
+    const parsed = JSON.parse(raw) as Partial<DiceSkinState>;
+    const valid = new Set(DICE_SKIN_IDS);
+    const owned = Array.isArray(parsed.owned)
+      ? [...new Set(parsed.owned.filter((id) => typeof id === 'string' && valid.has(id)))]
+      : [];
+    const equipped =
+      typeof parsed.equipped === 'string' && owned.includes(parsed.equipped) ? parsed.equipped : null;
+    return { owned, equipped };
+  } catch {
+    return { ...DEFAULT_DICE_SKIN_STATE };
+  }
+}
+
+export function saveDiceSkinState(state: DiceSkinState): void {
+  writeJson(KEYS.diceSkin, state);
+}
+
 export function loadStats(): MatchStats {
   const merged = readJson<MatchStats>(KEYS.stats, DEFAULT_STATS);
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
@@ -128,6 +164,10 @@ export function loadStats(): MatchStats {
     matches: num(merged.matches),
     wins: num(merged.wins),
     points: num(merged.points),
+    wallet:
+      typeof merged.wallet === 'number' && Number.isFinite(merged.wallet) && merged.wallet >= 0
+        ? Math.floor(merged.wallet)
+        : STARTING_WALLET,
     captures: num(merged.captures),
     currentStreak: num(merged.currentStreak),
     bestStreak: num(merged.bestStreak),
@@ -161,6 +201,7 @@ export function nextStatsAfterMatch(prev: MatchStats, result: MatchResult): Matc
     captures: prev.captures + (firstHuman ? Math.max(0, firstHuman.captures) : 0),
     currentStreak,
     bestStreak: Math.max(prev.bestStreak, currentStreak),
+    wallet: prev.wallet,
     fastestWinMs,
   };
 }

@@ -79,12 +79,17 @@
 html {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  /* Phase 3.9: app feel — no pull-to-refresh / rubber-band scrolling */
+  overscroll-behavior: none;
 }
 
 body {
   background-color: var(--color-night-950);
   color: var(--color-cream-100);
   min-height: 100dvh;
+  /* Phase 3.9: instant taps (no double-tap zoom delay), app-like */
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 /* Subtle Algerian geometric backdrop: layered radial glows + fine dot grid */
@@ -407,29 +412,39 @@ body.ludo-locked {
   max-width: 62px;
   z-index: 20;
   pointer-events: none;
+  /* Phase 3.7N: container units let the cube use translateZ(50cqw). */
+  container-type: inline-size;
 }
 .ludo-board-dice-center .ludo-dice {
   pointer-events: auto;
   width: 100% !important;
   height: auto !important;
   aspect-ratio: 1;
+  --dice-half: 50cqw;
 }
 .ludo-board-dice-center .ludo-dice-face { border-radius: 22%; }
 .ludo-board-dice-center .ludo-dice-face > span:first-child { border-radius: 22%; }
 .ludo-dice:focus-visible { outline: 3px solid #FFC857; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
-  .ludo-dice-face { animation: none !important; }
+  .ludo-dice-scene, .ludo-dice-face { animation: none !important; }
 }
 
-/* Dice must visibly MOVE: fast tumble while rolling + tap wiggle */
-.ludo-dice { perspective: 700px; }
-.ludo-dice-rolling { animation: ludo-dice-tumble 650ms cubic-bezier(.25,.7,.3,1); }
-@keyframes ludo-dice-tumble {
-  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) translateY(0) scale(1); }
-  25% { transform: rotateX(190deg) rotateY(130deg) rotateZ(120deg) translateY(-14%) scale(1.16); }
-  50% { transform: rotateX(370deg) rotateY(250deg) rotateZ(210deg) translateY(3%) scale(.95); }
-  75% { transform: rotateX(550deg) rotateY(320deg) rotateZ(290deg) translateY(-6%) scale(1.05); }
-  100% { transform: rotateX(720deg) rotateY(360deg) rotateZ(360deg) translateY(0) scale(1); }
+/* Phase 3.7N — true 3D cube: perspective scene + preserve-3d cube.
+   The tumble is driven by accumulated rotateX/rotateY turns in Dice.tsx;
+   .ludo-dice-rolling is now only a state marker (no keyframe snap). */
+.ludo-dice { --dice-half: 28px; }
+@media (min-width: 640px) { .ludo-dice { --dice-half: 32px; } }
+.ludo-dice-scene { perspective: 700px; }
+.ludo-dice-cube { transform-style: preserve-3d; will-change: transform; }
+.ludo-dice-face { backface-visibility: hidden; }
+.ludo-dice-shadow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -4%;
+  height: 20%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 68%);
 }
 .ludo-dice-wiggle { animation: ludo-dice-wiggle 300ms ease-in-out; }
 @keyframes ludo-dice-wiggle {
@@ -485,4 +500,34 @@ body.ludo-locked {
   .ludo-confetti-piece { animation: none; opacity: 0; }
   .ludo-capture-burst { animation: none; opacity: 0; }
   .ludo-last-moved-ring { animation: none; }
+}
+
+/* Phase 3.7J — home polish: hero glow, PLAY shine sweep, entrance stagger */
+.dz-hero-glow {
+  background:
+    radial-gradient(460px 260px at 50% 0%, rgba(255, 180, 60, 0.14), transparent 70%),
+    radial-gradient(380px 230px at 88% 12%, rgba(16, 150, 90, 0.16), transparent 70%),
+    radial-gradient(380px 230px at 10% 18%, rgba(210, 16, 52, 0.12), transparent 70%);
+}
+.dz-btn-shine { position: relative; overflow: hidden; }
+.dz-btn-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .45) 50%, transparent 68%);
+  transform: translateX(160%);
+  animation: dz-shine 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes dz-shine {
+  0%, 55% { transform: translateX(160%); }
+  85%, 100% { transform: translateX(-160%); }
+}
+.dz-stagger-1 { animation-delay: .08s; animation-fill-mode: both; }
+.dz-stagger-2 { animation-delay: .16s; animation-fill-mode: both; }
+.dz-stagger-3 { animation-delay: .24s; animation-fill-mode: both; }
+.dz-stagger-4 { animation-delay: .32s; animation-fill-mode: both; }
+.dz-stagger-5 { animation-delay: .4s; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) {
+  .dz-btn-shine::after { animation: none; }
 }

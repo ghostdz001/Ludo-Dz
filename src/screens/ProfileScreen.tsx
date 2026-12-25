@@ -94,7 +94,7 @@ export function ProfileScreen({
         backLabel={t.back}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-6">
         <Panel className="animate-fade-up p-6">
           <div className="mb-6 flex items-center gap-4">
             <span className="relative grid h-20 w-20 shrink-0 place-items-center rounded-full bg-gradient-to-b from-gold-400 to-gold-600 text-xl font-black text-night-900 shadow-dz-glow">
@@ -198,7 +198,7 @@ export function ProfileScreen({
             <Icon name="trophy" className="h-5 w-5 text-gold-400" />
             {t.statsTitle}
           </h2>
-          <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-3 text-center">
             {statRows.map((s) => (
               <div key={s.label} className="rounded-2xl border border-cream-100/10 bg-night-900/70 px-2 py-4">
                 <Icon name={s.icon} className="mx-auto h-5 w-5 text-gold-400" />
@@ -248,7 +248,7 @@ export function ProfileScreen({
                 .replace('{total}', String(ACHIEVEMENTS.length))}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3">
             {ACHIEVEMENTS.map((def) => {
               const unlocked = unlockedSet.has(def.id);
               const progress = achievementProgress(def, stats);

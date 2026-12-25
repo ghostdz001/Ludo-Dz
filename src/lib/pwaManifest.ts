@@ -15,12 +15,27 @@ export const WEB_APP_MANIFEST: Partial<ManifestOptions> = {
   start_url: '/',
   scope: '/',
   display: 'standalone',
-  orientation: 'any',
+  orientation: 'portrait',
+  categories: ['games', 'entertainment'],
   background_color: '#06231A',
   theme_color: '#06231A',
   icons: [
     { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
     { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
     { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+  shortcuts: [
+    {
+      name: 'العب ضد الكمبيوتر',
+      short_name: 'ضد الكمبيوتر',
+      url: '/#/setup',
+      icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    },
+    {
+      name: 'العب أونلاين',
+      short_name: 'أونلاين',
+      url: '/#/online',
+      icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    },
   ],
 };

@@ -4,6 +4,8 @@ import { roomStartPlan } from './rooms';
 import { getSessionUserId } from './localTransport';
 import type {
   MatchPayload,
+  ScoreEntry,
+  ScoresPayload,
   RoomTransport,
   TransportJoinResult,
   TransportStartOutcome,
@@ -24,6 +26,7 @@ type MatchListener = (payload: MatchPayload) => void;
 
 interface ServerPublicRoom {
   tournament?: import('./rooms').TournamentInfo | null;
+  stake?: number;
   code: string;
   hostUserId: string;
   targetPlayers: number;
@@ -56,6 +59,7 @@ function toOnlineRoom(room: ServerPublicRoom): OnlineRoom {
     status: room.status,
     matchId: room.matchId ?? null,
     tournament: room.tournament ?? null,
+    stake: room.stake ?? 0,
     createdAt: room.createdAt,
     seats: room.seats.map((s) => ({
       userId: s.userId,
@@ -320,6 +324,46 @@ const socketRoomTransport: RoomTransport = {
       .timeout(4000)
       .emitWithAck('room:tournament', { code, enabled })
       .catch(() => undefined);
+  },
+
+  setStake(code, stake) {
+    void ensureSocket()
+      .timeout(4000)
+      .emitWithAck('room:stake', { code, stake })
+      .catch(() => undefined);
+  },
+
+  async getScores() {
+    try {
+      const ack = (await ensureSocket().timeout(4000).emitWithAck('scores:list', {})) as ScoresPayload;
+      return { me: ack?.me ?? null, top: ack?.top ?? [] };
+    } catch {
+      return { me: null, top: [] };
+    }
+  },
+
+  async spendWallet(amount: number, name?: string) {
+    try {
+      const res = (await ensureSocket()
+        .timeout(4000)
+        .emitWithAck('wallet:spend', { amount, name })) as {
+        ok?: boolean;
+        wallet?: number;
+        error?: string;
+      };
+      return { ok: !!res?.ok, wallet: res?.wallet, error: res?.error };
+    } catch {
+      return { ok: false, error: 'timeout' as const };
+    }
+  },
+
+  onScoresUpdated(cb) {
+    const s = ensureSocket();
+    const handler = (p: { top?: ScoreEntry[] }) => cb(p?.top ?? []);
+    s.on('scores:updated', handler);
+    return () => {
+      s.off('scores:updated', handler);
+    };
   },
 
   async spectate(code) {

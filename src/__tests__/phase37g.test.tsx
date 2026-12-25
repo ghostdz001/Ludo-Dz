@@ -60,6 +60,10 @@ function makeFake({ room = null, payload = null }: FakeOpts = {}) {
     setTournament: (code, enabled) => {
       sentTournament.push({ code, enabled });
     },
+    getScores: async () => ({ me: null, top: [] }),
+    onScoresUpdated: () => () => undefined,
+  setStake: () => undefined,
+  spendWallet: async () => ({ ok: false }),
   };
   return { transport, sentTournament };
 }

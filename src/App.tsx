@@ -27,6 +27,9 @@ import {
   loadSelection,
   loadSettings,
   loadStats,
+  loadDiceSkinState,
+  saveDiceSkinState,
+  type DiceSkinState,
   nextStatsAfterMatch,
   saveAchievements,
   saveLadder,
@@ -47,6 +50,10 @@ import {
   type LadderStageDef,
 } from './lib/ladder';
 import { LadderScreen } from './screens/LadderScreen';
+import { LeaderboardScreen } from './screens/LeaderboardScreen';
+import { ShopScreen } from './screens/ShopScreen';
+import { getDiceSkin, priceForCharacter } from './data/shop';
+import { planPayment } from './lib/shop';
 import { OnlineScreen } from './screens/OnlineScreen';
 import { RoomLobbyScreen } from './screens/RoomLobbyScreen';
 import { RemoteGameScreen } from './screens/RemoteGameScreen';
@@ -71,9 +78,11 @@ import {
   type PlayerProfile,
   type ScreenId,
   type SelectionState,
+  STARTING_WALLET,
+  STAKE_OPTIONS,
 } from './lib/types';
 
-const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room'];
+const SCREENS: ScreenId[] = ['home', 'modes', 'setup', 'howto', 'settings', 'profile', 'characters', 'game', 'ladder', 'online', 'room', 'leaderboard', 'shop'];
 
 /** Phase 3.7B: shared invite links arrive as #/join/CODE. */
 function parseJoinCode(hash: string): string | null {
@@ -99,6 +108,8 @@ export default function App() {
   const [localConfig, setLocalConfig] = useState<LocalMatchConfig>(() => loadLocalConfig());
   const [selection, setSelection] = useState<SelectionState>(() => loadSelection());
   const [stats, setStats] = useState<MatchStats>(() => loadStats());
+  /* Phase 3.8: shop ownership (dice skins; characters live in selection). */
+  const [skinState, setSkinState] = useState<DiceSkinState>(() => loadDiceSkinState());
   const statsRef = useRef(stats);
   /* Phase 3.6: unlocked achievement ids + transient unlock toast. */
   const [achievements, setAchievements] = useState<string[]>(() => loadAchievements());
@@ -135,6 +146,7 @@ export default function App() {
   const lang = settings.lang;
 
   const selectedCharacter = getCharacterById(selection.characterId);
+  const equippedSkin = getDiceSkin(skinState.equipped);
   const activeCharacter = previewId ? getCharacterById(previewId) : selectedCharacter;
   const theme = useMemo(() => buildTheme(activeCharacter), [activeCharacter]);
 
@@ -243,10 +255,81 @@ export default function App() {
     [effectiveUnlocked],
   );
 
+  /* Persist dice-skin ownership whenever it changes (Phase 3.8). */
+  useEffect(() => {
+    saveDiceSkinState(skinState);
+  }, [skinState]);
+
+  /** Phase 3.8: split payment — local wallet first, then online (server). */
+  const purchaseWithCoins = useCallback(
+    async (price: number): Promise<boolean> => {
+      const tr = transport ?? localRoomTransport;
+      const cur = statsRef.current;
+      const localBal = cur.wallet <= 0 ? STARTING_WALLET : cur.wallet;
+      let onlineBal = 0;
+      try {
+        const s = await tr.getScores();
+        onlineBal = s.me?.wallet ?? 0;
+      } catch {
+        onlineBal = 0;
+      }
+      const plan = planPayment(localBal, onlineBal, price);
+      if (!plan) return false;
+      if (plan.onlinePart > 0) {
+        const res = await tr.spendWallet(plan.onlinePart, profile.name);
+        if (!res.ok) return false;
+      }
+      if (plan.localPart > 0 || localBal !== cur.wallet) {
+        const updated = { ...cur, wallet: localBal - plan.localPart };
+        statsRef.current = updated;
+        setStats(updated);
+        saveStats(updated);
+      }
+      return true;
+    },
+    [transport, profile.name],
+  );
+
+  const handleBuyCharacter = useCallback(
+    async (id: string): Promise<boolean> => {
+      if (effectiveUnlocked.includes(id)) return false;
+      const ok = await purchaseWithCoins(priceForCharacter(getCharacterById(id)));
+      if (!ok) return false;
+      setSelection((prev) => ({
+        ...prev,
+        unlockedIds: prev.unlockedIds.includes(id) ? prev.unlockedIds : [...prev.unlockedIds, id],
+      }));
+      return true;
+    },
+    [effectiveUnlocked, purchaseWithCoins],
+  );
+
+  const handleBuySkin = useCallback(
+    async (id: string): Promise<boolean> => {
+      const skin = getDiceSkin(id);
+      if (!skin || skinState.owned.includes(id)) return false;
+      const ok = await purchaseWithCoins(skin.price);
+      if (!ok) return false;
+      setSkinState((prev) => ({ owned: [...prev.owned, id], equipped: id }));
+      return true;
+    },
+    [purchaseWithCoins, skinState.owned],
+  );
+
+  const handleEquipSkin = useCallback((id: string | null) => {
+    setSkinState((prev) => ({
+      owned: prev.owned,
+      equipped: id !== null && prev.owned.includes(id) ? id : null,
+    }));
+  }, []);
+
   /** Phase 3.6C: shared match launcher; ladderIndex=null for free matches. */
+  const pendingStakeRef = useRef(0);
+
   const launchMatch = useCallback(
     (players: LocalPlayerConfig[], ladderIndex: number | null) => {
       ladderStageRef.current = ladderIndex;
+      if (ladderIndex !== null) pendingStakeRef.current = 0;
       setMatchConfig(
         players.map((p) => ({
           color: p.color,
@@ -264,8 +347,28 @@ export default function App() {
   );
 
   const handleStartMatch = useCallback(
-    (players: LocalPlayerConfig[]) => launchMatch(players, null),
-    [launchMatch],
+    (players: LocalPlayerConfig[]) => {
+      /* Phase 3.7M: vs-AI wager — deduct now; the house pays double on a win. */
+      const hasAI = players.some((pl) => pl.kind === 'ai');
+      let stake = 0;
+      if (hasAI) {
+        const wanted = Number(localConfig.stake ?? 0);
+        stake = (STAKE_OPTIONS as readonly number[]).includes(wanted) ? wanted : 0;
+        const cur = statsRef.current;
+        let wallet = cur.wallet;
+        if (wallet <= 0) wallet = STARTING_WALLET; // welcome refill
+        if (wallet < stake) stake = 0;
+        if (stake > 0 || wallet !== cur.wallet) {
+          const updated = { ...cur, wallet: wallet - stake };
+          statsRef.current = updated;
+          setStats(updated);
+          saveStats(updated);
+        }
+      }
+      pendingStakeRef.current = stake;
+      launchMatch(players, null);
+    },
+    [launchMatch, localConfig],
   );
 
   /** Build LocalPlayerConfig rows for a seat plan (human = profile seat). */
@@ -412,7 +515,16 @@ export default function App() {
   }, []);
 
   const handleFinishMatch = useCallback((result: MatchResult) => {
-    const updated = nextStatsAfterMatch(statsRef.current, result);
+    let updated = nextStatsAfterMatch(statsRef.current, result);
+    /* Phase 3.7M: vs-AI wager payout (house pays double on a win). */
+    const pendingStake = pendingStakeRef.current;
+    if (pendingStake > 0) {
+      pendingStakeRef.current = 0;
+      const firstHuman = result.players.find((pl) => pl.kind === 'human');
+      if (firstHuman && result.winnerColor === firstHuman.color) {
+        updated = { ...updated, wallet: updated.wallet + pendingStake * 2 };
+      }
+    }
     statsRef.current = updated;
     setStats(updated);
     saveStats(updated);
@@ -461,6 +573,7 @@ export default function App() {
     setLocalConfig(defaultLocalConfig(4));
     setSettings(DEFAULT_SETTINGS);
     setSelection({ ...DEFAULT_SELECTION, unlockedIds: [] });
+    setSkinState({ owned: [], equipped: null });
     setPreviewId(null);
     setStats({ ...DEFAULT_STATS });
     statsRef.current = { ...DEFAULT_STATS };
@@ -511,6 +624,31 @@ export default function App() {
             onBack={() => navigate('modes')}
           />
         )}
+        {screen === 'shop' && (
+          <ShopScreen
+            t={t}
+            lang={lang}
+            wallet={stats.wallet}
+            transport={transport ?? localRoomTransport}
+            ownedCharacterIds={effectiveUnlocked}
+            selectedCharacterId={selection.characterId}
+            onSelectCharacter={handleSelectCharacter}
+            onBuyCharacter={handleBuyCharacter}
+            ownedSkinIds={skinState.owned}
+            equippedSkinId={skinState.equipped}
+            onBuySkin={handleBuySkin}
+            onEquipSkin={handleEquipSkin}
+            onEarnCoins={() => navigate('setup')}
+          />
+        )}
+        {screen === 'leaderboard' && (
+          <LeaderboardScreen
+            t={t}
+            transport={transport ?? localRoomTransport}
+            onBack={() => navigate('home')}
+            onPlayOnline={() => navigate('online')}
+          />
+        )}
         {screen === 'online' && (
           <OnlineScreen
             t={t}
@@ -520,6 +658,7 @@ export default function App() {
             transport={transport ?? localRoomTransport}
             onRoomReady={enterRoom}
             onSpectate={handleSpectate}
+            onOpenLeaderboard={() => navigate('leaderboard')}
             onBack={() => navigate('home')}
           />
         )}
@@ -565,6 +704,7 @@ export default function App() {
             unlockedIds={effectiveUnlocked}
             selectedCharacterId={selection.characterId}
             config={localConfig}
+            wallet={stats.wallet}
             onConfigChange={handleLocalConfig}
             onStartMatch={handleStartMatch}
             onNavigate={navigate}
@@ -606,6 +746,8 @@ export default function App() {
               myUserId={transport.sessionUserId()}
               isHost={remoteMatch.isHost}
               reducedMotion={settings.reducedMotion}
+              sound={settings.sound}
+              diceSkin={equippedSkin}
               onFinish={handleFinishMatch}
               onNextMatch={handleNextMatch}
               onExit={exitRemoteMatch}
@@ -624,6 +766,8 @@ export default function App() {
               onSoundChange={(v) => setSettings((prev) => ({ ...prev, sound: v }))}
               onSaveGame={handleSaveGame}
               onFinish={handleFinishMatch}
+              stake={pendingStakeRef.current}
+              diceSkin={equippedSkin}
               onExit={handleExitGame}
             />
           ) : (

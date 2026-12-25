@@ -36,7 +36,7 @@ export function ModesScreen({
               mode.available ? 'border-dz-300/35' : 'opacity-75',
             )}
           >
-            <div style={{ animationDelay: `${i * 90}ms` }} className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div style={{ animationDelay: `${i * 90}ms` }} className="flex items-center gap-4">
               <span
                 className={cn(
                   'grid h-16 w-16 shrink-0 place-items-center rounded-3xl',
@@ -82,7 +82,7 @@ export function ModesScreen({
             <Icon name="dice" className="h-6 w-6 text-gold-400" />
             {t.quickPresetsTitle}
           </h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4">
             {QUICK_PRESETS.map((preset) => (
               <Panel key={preset.id} className="flex flex-col p-5">
                 <h3 className="font-black text-cream-50">{t[preset.titleKey]}</h3>

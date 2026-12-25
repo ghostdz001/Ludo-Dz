@@ -259,8 +259,9 @@ describe('Phase 3.5A.1 navigation hidden during matches', () => {
       </Layout>,
     );
     expect((game.container.firstElementChild as HTMLElement).classList.contains('ludo-in-game')).toBe(true);
-    // chrome hooks the CSS uses to hide aside/header/bottom-nav exist
-    expect(game.container.querySelector('.ludo-app-aside')).not.toBeNull();
+    // Phase 3.9: no desktop aside anymore (mobile app shell); the
+    // header/bottom-nav hooks the in-game CSS relies on still exist.
+    expect(game.container.querySelector('.ludo-app-aside')).toBeNull();
     expect(game.container.querySelector('.ludo-app-mobileheader')).not.toBeNull();
     expect(game.container.querySelector('.ludo-app-bottomnav')).not.toBeNull();
     game.unmount();

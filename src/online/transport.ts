@@ -58,11 +58,31 @@ export interface MatchPayload {
   nextMatchId?: string | null;
   /** Phase 3.7G: champion colour on the final's finished payload. */
   champion?: PlayerColor | null;
+  /** Phase 3.7L: online points earned per colour on finished payloads. */
+  pointsByColor?: Partial<Record<PlayerColor, number>> | null;
+  /** Phase 3.7M: total pot collected for this match (winner takes it). */
+  pot?: number | null;
   version: number;
   state: GameState;
   events: GameEvent[];
   seats: MatchSeatMeta[];
   result?: MatchResult | null;
+}
+
+/** Phase 3.7L: one leaderboard row (online season totals). */
+export interface ScoreEntry {
+  userId: string;
+  name: string;
+  points: number;
+  wins: number;
+  games: number;
+  wallet: number;
+}
+
+/** Phase 3.7L: leaderboard snapshot with the caller's own rank. */
+export interface ScoresPayload {
+  me: (ScoreEntry & { rank: number }) | null;
+  top: ScoreEntry[];
 }
 
 export interface RoomTransport {
@@ -96,6 +116,13 @@ export interface RoomTransport {
   spectate(code: string): Promise<{ ok: true; matchId: string } | { ok: false }>;
   /** Phase 3.7G: enable/disable knockout tournament (host, socket only). */
   setTournament(code: string, enabled: boolean): void;
+  /** Phase 3.7M: host sets the wager for upcoming matches (socket only). */
+  setStake(code: string, stake: number): void;
+  /** Phase 3.7L: online leaderboard snapshot + live updates. */
+  getScores(): Promise<ScoresPayload>;
+  /** Phase 3.8: spend online coins (shop); socket-only — local stub fails. */
+  spendWallet(amount: number, name?: string): Promise<{ ok: boolean; wallet?: number; error?: string }>;
+  onScoresUpdated(cb: (top: ScoreEntry[]) => void): () => void;
 }
 
 export type { ChatMessage };
@@ -186,6 +213,12 @@ export const localRoomTransport: RoomTransport = {
     return { ok: false };
   },
   setTournament: noop,
+  setStake: noop,
+  async getScores() {
+    return { me: null, top: [] };
+  },
+  onScoresUpdated: () => () => undefined,
+  spendWallet: async () => ({ ok: false, error: 'offline' }),
 };
 
 let resolved: Promise<RoomTransport> | null = null;

@@ -80,6 +80,8 @@ export interface OnlineRoom {
   matchId?: string | null;
   /** Phase 3.7G: knockout bracket when tournament mode is enabled. */
   tournament?: TournamentInfo | null;
+  /** Phase 3.7M: wager per match (online). */
+  stake?: number;
 }
 
 export interface SeatInput {

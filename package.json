@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "LUDO DZ \u2014 Algerian Ludo game (Phase 1: brand, design system, RTL shell & initial screens)",
+  "description": "LUDO DZ — Algerian Ludo game (Phase 1: brand, design system, RTL shell & initial screens)",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -11,9 +11,14 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "server": "tsx server/server.ts",
-    "server:smoke": "node server/smoke.mjs"
+    "server:smoke": "node server/smoke.mjs",
+    "cap:add": "cap add android",
+    "cap:sync": "npm run build && cap sync",
+    "cap:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@fontsource-variable/cairo": "^5.3.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -21,6 +26,7 @@
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@tailwindcss/vite": "^4.1.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",

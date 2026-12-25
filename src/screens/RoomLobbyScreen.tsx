@@ -4,6 +4,7 @@ import type { Lang } from '../lib/types';
 import type { PlayerColor } from '../lib/types';
 import { CHARACTERS, getCharacterById } from '../data/characters';
 import { PLAYER_HEX } from '../game/constants';
+import { STAKE_OPTIONS } from '../lib/types';
 import {
   canStartRoom,
   isRoomHost,
@@ -313,6 +314,26 @@ export function RoomLobbyScreen({
     }
   }, [transport, room, onStartMatch]);
 
+  /* Phase 3.7L: my online season points (live-updating chip). */
+  const [myScore, setMyScore] = useState<{ points: number; wallet: number } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void transport
+        .getScores()
+        .then((s) => {
+          if (alive) setMyScore(s.me ? { points: s.me.points, wallet: s.me.wallet ?? 0 } : null);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const off = transport.onScoresUpdated(() => refresh());
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [transport]);
+
   if (!room) {
     return (
       <div className="mx-auto max-w-2xl space-y-6">
@@ -338,6 +359,7 @@ export function RoomLobbyScreen({
   const amHost = isRoomHost(room, userId, now);
   const ownSeat = room.seats.find((s) => s.userId === userId);
   const readyToStart = canStartRoom(room);
+
   const playing = room.status === 'playing';
 
   return (
@@ -374,6 +396,47 @@ export function RoomLobbyScreen({
             <Badge tone="gold">{t.onlineDemoBadge}</Badge>
           )}
         </p>
+        {myScore ? (
+          <div className="mt-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-night-950/45 px-3 py-1 text-sm font-black text-amber-200">
+              <Icon name="trophy" className="h-4 w-4" />
+              {t.myPointsLabel}: <span className="dz-ltr">{myScore.points.toLocaleString()}</span>
+            </span>
+            <span className="ms-2 inline-flex items-center gap-1.5 rounded-full bg-night-950/45 px-3 py-1 text-sm font-black text-amber-200">
+              <Icon name="star" className="h-4 w-4" />
+              {t.myCoinsLabel}: <span className="dz-ltr">{myScore.wallet.toLocaleString()}</span>
+            </span>
+          </div>
+        ) : null}
+        {transport.kind === 'socket' && amHost && !playing ? (
+          <div className="mt-3">
+            <p className="text-[11px] font-bold text-white/85">{t.stakeLabel} · {t.stakeHint}</p>
+            <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+              {STAKE_OPTIONS.map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  aria-pressed={(room.stake ?? 0) === amt}
+                  onClick={() => transport.setStake(room.code, amt)}
+                  className={
+                    (room.stake ?? 0) === amt
+                      ? 'rounded-full bg-gradient-to-b from-gold-300 to-gold-500 px-3.5 py-1 text-sm font-black text-night-900 shadow-dz-pop transition'
+                      : 'rounded-full bg-night-950/45 px-3.5 py-1 text-sm font-black text-amber-200 transition hover:bg-night-950/65'
+                  }
+                >
+                  {amt === 0 ? t.stakeFree : amt}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (room.stake ?? 0) > 0 ? (
+          <div className="mt-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-night-950/45 px-3 py-1 text-sm font-black text-amber-200">
+              <Icon name="star" className="h-4 w-4" />
+              {t.stakeLabel}: <span className="dz-ltr">{room.stake}</span> {t.coinsLabel}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {/* Host medallion */}
@@ -386,7 +449,7 @@ export function RoomLobbyScreen({
       ) : null}
 
       {/* Seats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: room.targetPlayers }, (_, i) => {
           const seat = room.seats[i];
           if (!seat) {
@@ -442,7 +505,7 @@ export function RoomLobbyScreen({
             <Icon name="trophy" className="h-5 w-5" />
             {t.tournamentMode}
           </h3>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2">
             <BracketRow
               label={t.tournamentSf1}
               aName={plan[0]?.name ?? null}

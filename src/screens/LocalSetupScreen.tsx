@@ -8,6 +8,7 @@ import {
   type PlayerColor,
   type ScreenId,
   type SeatKind,
+  STAKE_OPTIONS,
 } from '../lib/types';
 import { CHARACTERS, getCharacterById, isValidCharacterId } from '../data/characters';
 import { SETUP_COLORS } from '../game/constants';
@@ -36,6 +37,7 @@ export function LocalSetupScreen({
   unlockedIds = [],
   selectedCharacterId = 'fares-alger',
   config,
+  wallet,
   onConfigChange,
   onStartMatch,
   onNavigate,
@@ -46,6 +48,8 @@ export function LocalSetupScreen({
   unlockedIds?: string[];
   selectedCharacterId?: string;
   config: LocalMatchConfig;
+  /** Phase 3.7M: local wallet balance (stake affordability). */
+  wallet: number;
   onConfigChange: (c: LocalMatchConfig) => void;
   onStartMatch: (players: LocalPlayerConfig[]) => void;
   onNavigate: (s: ScreenId) => void;
@@ -134,7 +138,7 @@ export function LocalSetupScreen({
         backLabel={t.back}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6">
         <div className="space-y-6">
           <Panel className="p-6">
             <h2 className="mb-4 text-base font-black text-cream-50">{t.setupCountLabel}</h2>
@@ -189,7 +193,7 @@ export function LocalSetupScreen({
                       </span>
                     </div>
 
-                    <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-3.5 grid gap-3">
                       <div>
                         <p className="mb-1.5 text-xs font-black tracking-wide text-cream-200/60">{t.setupKindLabel}</p>
                         <div className="grid grid-cols-2 gap-1 rounded-xl bg-night-950/60 p-1" role="radiogroup" aria-label={t.setupKindLabel}>
@@ -287,6 +291,44 @@ export function LocalSetupScreen({
               </span>
             ) : null}
           </div>
+
+          {players.some((pl) => pl.kind === 'ai') ? (
+            <Panel className="border-gold-400/25 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-sm font-black text-cream-100">
+                  <Icon name="star" className="h-4 w-4 text-gold-400" />
+                  {t.stakeLabel}
+                </h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-400/15 px-3 py-1 text-sm font-black text-gold-300">
+                  {t.myCoinsLabel}: <span className="dz-ltr">{wallet.toLocaleString()}</span>
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {STAKE_OPTIONS.map((amt) => {
+                  const active = (config.stake ?? 0) === amt;
+                  const unaffordable = amt > 0 && wallet > 0 && amt > wallet;
+                  return (
+                    <button
+                      key={amt}
+                      type="button"
+                      disabled={unaffordable}
+                      aria-pressed={active}
+                      onClick={() => onConfigChange({ ...config, stake: amt })}
+                      className={cn(
+                        'rounded-full px-4 py-2 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-40',
+                        active
+                          ? 'bg-gradient-to-b from-gold-300 to-gold-500 text-night-900 shadow-dz-pop'
+                          : 'border border-cream-100/20 bg-cream-100/5 text-cream-100 hover:bg-cream-100/10',
+                      )}
+                    >
+                      {amt === 0 ? t.stakeFree : `${amt} ${t.coinsLabel}`}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2.5 text-xs font-bold leading-relaxed text-cream-200/60">{t.stakeHint}</p>
+            </Panel>
+          ) : null}
 
           <Panel className="border-[var(--theme-line)] p-6">
             <div className="flex flex-wrap items-center gap-4">

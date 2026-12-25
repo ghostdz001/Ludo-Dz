@@ -4,7 +4,7 @@ export type IconName =
   | 'home' | 'play' | 'users' | 'cpu' | 'globe' | 'book' | 'gear'
   | 'user' | 'trophy' | 'lock' | 'check' | 'dice' | 'sparkles'
   | 'trash' | 'save' | 'chev' | 'star' | 'target' | 'download' | 'maximize'
-  | 'share' | 'copy' | 'plus' | 'x';
+  | 'share' | 'copy' | 'plus' | 'x' | 'bag';
 
 /** Minimal hand-drawn stroke icon set (24×24) — no icon dependency needed. */
 export function Icon({ name, className = 'h-5 w-5', filled = false }: { name: IconName; className?: string; filled?: boolean }) {
@@ -47,6 +47,8 @@ export function Icon({ name, className = 'h-5 w-5', filled = false }: { name: Ic
       return <svg {...p}><path d="M12 3.5 13.7 8l4.5 1.7-4.5 1.7L12 16l-1.7-4.6L5.8 9.7 10.3 8Z"/><path d="M18.5 14.5l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8Z"/></svg>;
     case 'trash':
       return <svg {...p}><path d="M4.5 6.5h15M9.5 6V4.8A1 1 0 0 1 10.5 3.8h3a1 1 0 0 1 1 1V6"/><path d="M6.5 6.5l1 13h9l1-13"/><path d="M10 10.5v6M14 10.5v6"/></svg>;
+    case 'bag':
+      return <svg {...p}><path d="M5.5 8h13l-1 12h-11Z"/><path d="M8.7 8V6.6a3.3 3.3 0 0 1 6.6 0V8"/><path d="M9.2 12.4h5.6"/></svg>;
     case 'save':
       return <svg {...p}><path d="M5 4h11l3 3v13H5Z"/><path d="M8 4v5h7V4M8 20v-7h8v7"/></svg>;
     case 'chev':
